@@ -1,0 +1,8 @@
+# ENVIROMENTS
+.venv/
+
+# DATA
+datasets/
+
+# MODELS
+checkpoints/
