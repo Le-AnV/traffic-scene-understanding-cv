@@ -1,0 +1,64 @@
+body {
+  background: linear-gradient(180deg, #f5f8ff 0%, #eef4ff 100%);
+  color: #183153;
+  font-family: Inter, "Segoe UI", Roboto, sans-serif;
+}
+
+.hero {
+  background: radial-gradient(circle at top left, #1d4ed8 0%, #0f172a 70%);
+  color: white;
+}
+
+.eyebrow {
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.info-panel {
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.result-card {
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+img.result-image {
+  width: 100%;
+  border-radius: 14px;
+  background: #f3f6fb;
+}
+
+img.result-image--main {
+  height: auto;
+  max-height: 720px;
+  object-fit: contain;
+}
+
+img.result-image--small {
+  width: 636px;
+  max-width: 100%;
+  height: 333px;
+  object-fit: cover;
+}
+
+.btn-light {
+  font-weight: 600;
+}
+
+#object-list li {
+  padding: 0.55rem 0;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.near-item {
+  color: #dc2626;
+  font-weight: 600;
+}

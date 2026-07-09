@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Traffic Scene Understanding</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/css/styles.css" />
+  </head>
+  <body>
+    <section class="hero py-5">
+      <div class="container">
+        <h1 class="display-6 fw-bold">Traffic Scene Understanding</h1>
+        <p class="lead mb-4">
+          Upload a traffic image to run semantic segmentation and depth
+          estimation.
+        </p>
+        <form id="upload-form" class="row g-3 align-items-end">
+          <div class="col-md-8">
+            <input
+              id="image-file"
+              class="form-control"
+              type="file"
+              accept="image/*"
+              required
+            />
+          </div>
+          <div class="col-md-4">
+            <button class="btn btn-light text-primary w-100" type="submit">
+              Run Inference
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <main class="container py-5">
+      <div id="status" class="alert alert-info d-none"></div>
+
+      <div class="row g-4" id="results-row">
+        <div class="col-12">
+          <div class="result-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="mb-0">Original Image</h5>
+              <span class="badge text-bg-light">Input</span>
+            </div>
+            <img
+              id="original-image"
+              class="result-image result-image--main d-none"
+              alt="Original"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4 mt-2">
+        <div class="col-12">
+          <div class="result-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="mb-0">Fusion</h5>
+              <span class="badge text-bg-light">Scene Fusion</span>
+            </div>
+            <img
+              id="fusion-image"
+              class="result-image result-image--main d-none"
+              alt="Fusion"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4 mt-2">
+        <div class="col-md-6">
+          <div class="result-card p-3">
+            <h6 class="mb-3">Segmentation</h6>
+            <img
+              id="segmentation-image"
+              class="result-image result-image--small d-none"
+              alt="Segmentation"
+            />
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="result-card p-3">
+            <h6 class="mb-3">Depth</h6>
+            <img
+              id="depth-image"
+              class="result-image result-image--small d-none"
+              alt="Depth"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="result-card p-3 mt-4">
+        <h5 class="mb-3">Detected Objects</h5>
+        <ul id="object-list" class="mb-0"></ul>
+      </div>
+    </main>
+
+    <script src="/static/js/app.js"></script>
+  </body>
+</html>
