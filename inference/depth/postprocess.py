@@ -7,17 +7,11 @@ import torch.nn.functional as F
 def postprocess_depth(
     prediction: torch.Tensor,
     original_image: np.ndarray,
-) -> np.ndarray:
+) -> tuple[np.ndarray, np.ndarray]:
     """
-    Restore the predicted depth map to the original image size and generate
-    an RGB depth colormap.
-
-    Args:
-        prediction: Predicted depth map of shape (1, H, W).
-        original_image: Original input image.
-
     Returns:
-        RGB depth colormap.
+        depth_normalized: Float32 depth map in [0, 1], 0=near, 1=far (for analysis)
+        depth_colormap: RGB colormap (for visualization)
     """
     height, width = original_image.shape[:2]
 
@@ -30,22 +24,19 @@ def postprocess_depth(
 
     depth = depth.squeeze().cpu().numpy()
 
-    depth = cv2.normalize(  # type: ignore
-        src=depth,
-        dst=None,  # type: ignore
-        alpha=0,
-        beta=255,
-        norm_type=cv2.NORM_MINMAX,
-    ).astype(np.uint8)
+    # ✅ Normalize về [0, 1] để dùng cho analysis
+    depth_min = depth.min()
+    depth_max = depth.max()
+    depth_normalized = (depth - depth_min) / (depth_max - depth_min + 1e-8)
+    depth_normalized = 1.0 - depth_normalized  # MiDaS: đảo ngược, 0=near, 1=far
 
-    depth = cv2.applyColorMap(
-        src=depth,
+    # Visualize (giữ nguyên như cũ)
+    depth_uint8 = (depth_normalized * 255).astype(np.uint8)
+
+    depth_colormap = cv2.applyColorMap(
+        src=depth_uint8,
         colormap=cv2.COLORMAP_INFERNO,
     )
+    depth_colormap = cv2.cvtColor(depth_colormap, cv2.COLOR_BGR2RGB)
 
-    depth = cv2.cvtColor(
-        depth,
-        cv2.COLOR_BGR2RGB,
-    )
-
-    return depth
+    return depth_normalized, depth_colormap
