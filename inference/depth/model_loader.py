@@ -33,6 +33,7 @@ def load_depth_model(
         repo_or_dir="intel-isl/MiDaS",
         model=model_name,
         pretrained=False,
+        trust_repo=True,
     )
 
     checkpoint = torch.load(
