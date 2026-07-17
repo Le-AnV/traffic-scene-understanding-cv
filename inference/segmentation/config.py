@@ -1,7 +1,7 @@
 import numpy as np
 
 # Models paths
-DEFAULT_MODEL_PATH = "modeling/checkpoints/best_unet_model.pth"
+DEFAULT_MODEL_PATH = "checkpoints/best_unet_model.pth"
 
 # Preprocessing image size for segmentation
 IMAGE_SIZE_SEGMENTATION = (512, 1024)
