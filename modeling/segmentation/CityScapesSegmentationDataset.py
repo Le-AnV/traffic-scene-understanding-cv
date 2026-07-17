@@ -6,7 +6,7 @@ import albumentations as A
 
 from inference.segmentation.preprocess import preprocess_segmentation_image
 from modeling.segmentation.config import IMAGE_SIZE
-from modeling.segmentation.preprocessing import preprocess_mask
+from modeling.segmentation.preprocessing import preprocess_mask, preprocess_image
 from utils.read_image import load_rgb_image
 
 
@@ -78,7 +78,7 @@ class CityScapesSegmentationDataset(Dataset):
                 image = augmented["image"]
                 mask = augmented["mask"]
 
-        image_tensor = preprocess_segmentation_image(image, image_size=self.image_size)
+        image_tensor = preprocess_image(image, image_size=self.image_size)
 
         if self.return_mask and mask is not None:
             mask_tensor = preprocess_mask(mask, image_size=self.image_size)
