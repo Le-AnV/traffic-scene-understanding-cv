@@ -4,19 +4,19 @@ const originalImage = document.getElementById("original-image");
 const segmentationImage = document.getElementById("segmentation-image");
 const depthImage = document.getElementById("depth-image");
 const fusionImage = document.getElementById("fusion-image");
-const objectList = document.getElementById("object-list");
 
 function clearResults() {
-  [originalImage, segmentationImage, depthImage, fusionImage].forEach((img) => {
-    img.classList.add("d-none");
-    img.removeAttribute("src");
-  });
-  objectList.innerHTML = "";
+  [originalImage, segmentationImage, depthImage, fusionImage].forEach(
+    (element) => {
+      element.classList.add("d-none");
+      element.removeAttribute("src");
+    },
+  );
 }
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const fileInput = document.getElementById("image-file");
+  const fileInput = document.getElementById("media-file");
   const file = fileInput.files[0];
 
   if (!file) {
@@ -27,6 +27,7 @@ form.addEventListener("submit", async (event) => {
     return;
   }
 
+  const isVideo = false; // Only support images now
   const formData = new FormData();
   formData.append("file", file);
 
@@ -45,33 +46,17 @@ form.addEventListener("submit", async (event) => {
       throw new Error(data.detail || "Prediction failed");
     }
 
-    originalImage.src = data.image_url;
+    // Only display image results
+    originalImage.src = URL.createObjectURL(file);
+    originalImage.classList.remove("d-none");
+
+    // Display the results
     segmentationImage.src = data.outputs.segmentation;
     depthImage.src = data.outputs.depth;
-    fusionImage.src = data.outputs.fusion || data.outputs.summary;
-
-    [originalImage, segmentationImage, depthImage, fusionImage].forEach(
-      (img) => {
-        img.classList.remove("d-none");
-      },
-    );
-
-    objectList.innerHTML = "";
-    if (data.object_distances.length) {
-      for (const item of data.object_distances) {
-        const li = document.createElement("li");
-        const isNear = String(item.distance_label || "")
-          .toLowerCase()
-          .includes("near");
-        li.className = `mb-2 ${isNear ? "near-item" : ""}`.trim();
-        li.textContent = `${item.display_label} · ${item.distance_label} · median depth ${item.median_depth.toFixed(3)}`;
-        objectList.appendChild(li);
-      }
-    } else {
-      const li = document.createElement("li");
-      li.textContent = "No significant objects detected.";
-      objectList.appendChild(li);
-    }
+    fusionImage.src = data.outputs.fusion;
+    [segmentationImage, depthImage, fusionImage].forEach((element) => {
+      element.classList.remove("d-none");
+    });
 
     status.className = "alert alert-success";
     status.textContent = "Inference completed successfully.";

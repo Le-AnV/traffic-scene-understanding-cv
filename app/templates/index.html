@@ -15,13 +15,13 @@
       <div class="container">
         <h1 class="display-6 fw-bold">Traffic Scene Understanding</h1>
         <p class="lead mb-4">
-          Upload a traffic image to run semantic segmentation and depth
-          estimation.
+          Upload an image from your local machine to run semantic
+          segmentation and depth estimation.
         </p>
         <form id="upload-form" class="row g-3 align-items-end">
           <div class="col-md-8">
             <input
-              id="image-file"
+              id="media-file"
               class="form-control"
               type="file"
               accept="image/*"
@@ -44,8 +44,8 @@
         <div class="col-12">
           <div class="result-card p-3">
             <div class="d-flex justify-content-between align-items-center mb-3">
-              <h5 class="mb-0">Original Image</h5>
-              <span class="badge text-bg-light">Input</span>
+              <h5 class="mb-0">Input Preview</h5>
+              <span class="badge text-bg-light">Local Input</span>
             </div>
             <img
               id="original-image"
@@ -60,7 +60,7 @@
         <div class="col-12">
           <div class="result-card p-3">
             <div class="d-flex justify-content-between align-items-center mb-3">
-              <h5 class="mb-0">Fusion</h5>
+              <h5 class="mb-0">Result</h5>
               <span class="badge text-bg-light">Scene Fusion</span>
             </div>
             <img
@@ -93,11 +93,6 @@
             />
           </div>
         </div>
-      </div>
-
-      <div class="result-card p-3 mt-4">
-        <h5 class="mb-3">Detected Objects</h5>
-        <ul id="object-list" class="mb-0"></ul>
       </div>
     </main>
 
