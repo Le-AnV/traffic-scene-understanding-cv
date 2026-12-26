@@ -1,0 +1,261 @@
+{
+  "hardware": {
+    "timestamp_utc": "2026-12-26T07:21:34.393991+00:00",
+    "os": "Linux-7.0.0-56-generic-x86_64-with-glibc2.43",
+    "machine": "x86_64",
+    "cpu_model": "AMD Ryzen 7 4700U with Radeon Graphics",
+    "physical_cores": 8,
+    "logical_cores": 8,
+    "total_ram_gb": 6.63,
+    "python_version": "3.12.14",
+    "torch_version": "2.16.0+cpu",
+    "onnxruntime_version": "1.32.0",
+    "transformers_version": "5.27.1",
+    "smp_version": "0.6.0",
+    "cuda_available": false
+  },
+  "input_image_source": "synthetic_cityscapes_1024x2048",
+  "input_image_shape": [
+    1024,
+    2048,
+    3
+  ],
+  "measured_local_cpu_benchmarks": {
+    "primary_threads_used": 4,
+    "thread_scaling": {
+      "results": {
+        "4_threads": {
+          "num_threads": 4,
+          "segformer_512x1024_onnx_mean_ms": 1335.57,
+          "depth_518x518_pytorch_mean_ms": 647.51,
+          "combined_mean_ms": 1983.08,
+          "combined_fps": 0.504
+        },
+        "8_threads": {
+          "num_threads": 8,
+          "segformer_512x1024_onnx_mean_ms": 1848.3,
+          "depth_518x518_pytorch_mean_ms": 2460.26,
+          "combined_mean_ms": 4308.56,
+          "combined_fps": 0.232
+        }
+      },
+      "recommended_cpu_num_threads": 4
+    },
+    "segformer_b2": {
+      "512x1024": {
+        "pytorch_cpu": {
+          "runs": 3,
+          "mean_ms": 1893.42,
+          "p50_ms": 1888.8,
+          "p95_ms": 1917.08,
+          "min_ms": 1871.23,
+          "max_ms": 1920.22,
+          "fps": 0.528,
+          "peak_rss_mb": 914.29
+        },
+        "onnxruntime_cpu": {
+          "runs": 3,
+          "mean_ms": 1190.39,
+          "p50_ms": 1184.88,
+          "p95_ms": 1211.76,
+          "min_ms": 1171.54,
+          "max_ms": 1214.75,
+          "fps": 0.84,
+          "peak_rss_mb": 1677.13
+        },
+        "ort_speedup_vs_pytorch": 1.59,
+        "parity": {
+          "max_abs_diff": 6.6e-05,
+          "argmax_agreement": 1.0
+        }
+      },
+      "384x768": {
+        "pytorch_cpu": {
+          "runs": 3,
+          "mean_ms": 4527.16,
+          "p50_ms": 4720.17,
+          "p95_ms": 5168.28,
+          "min_ms": 3643.26,
+          "max_ms": 5218.07,
+          "fps": 0.221,
+          "peak_rss_mb": 914.74
+        },
+        "onnxruntime_cpu": {
+          "runs": 3,
+          "mean_ms": 637.29,
+          "p50_ms": 614.72,
+          "p95_ms": 695.33,
+          "min_ms": 592.85,
+          "max_ms": 704.28,
+          "fps": 1.569,
+          "peak_rss_mb": 1690.36
+        },
+        "ort_speedup_vs_pytorch": 7.1,
+        "parity": {
+          "max_abs_diff": 7.2e-05,
+          "argmax_agreement": 1.0
+        }
+      }
+    },
+    "depth_anything_v2_metric_small": {
+      "518x518": {
+        "pytorch_cpu": {
+          "runs": 3,
+          "mean_ms": 621.5,
+          "p50_ms": 622.06,
+          "p95_ms": 623.18,
+          "min_ms": 619.14,
+          "max_ms": 623.31,
+          "fps": 1.609,
+          "peak_rss_mb": 984.77
+        },
+        "onnxruntime_cpu": {
+          "runs": 3,
+          "mean_ms": 1168.93,
+          "p50_ms": 1167.53,
+          "p95_ms": 1175.03,
+          "min_ms": 1163.39,
+          "max_ms": 1175.86,
+          "fps": 0.855,
+          "peak_rss_mb": 1231.57
+        },
+        "pytorch_speedup_vs_ort": 1.88,
+        "parity": {
+          "mae_m": 6e-06,
+          "rmse_m": 7e-06,
+          "abs_rel": 1e-06,
+          "max_abs_err_m": 4.5e-05,
+          "pearson_r": 1.0
+        }
+      },
+      "392x392": {
+        "pytorch_cpu": {
+          "runs": 3,
+          "mean_ms": 318.7,
+          "p50_ms": 318.4,
+          "p95_ms": 320.12,
+          "min_ms": 317.4,
+          "max_ms": 320.31,
+          "fps": 3.138,
+          "peak_rss_mb": 985.2
+        },
+        "onnxruntime_cpu": {
+          "runs": 3,
+          "mean_ms": 537.66,
+          "p50_ms": 536.66,
+          "p95_ms": 543.24,
+          "min_ms": 532.36,
+          "max_ms": 543.98,
+          "fps": 1.86,
+          "peak_rss_mb": 1237.73
+        },
+        "pytorch_speedup_vs_ort": 1.69,
+        "parity": {
+          "mae_m": 8e-06,
+          "rmse_m": 9e-06,
+          "abs_rel": 1e-06,
+          "max_abs_err_m": 6.9e-05,
+          "pearson_r": 1.0
+        }
+      }
+    },
+    "end_to_end_pipeline": {
+      "quality": {
+        "profile": "quality",
+        "seg_backend": "onnx",
+        "seg_input_size": [
+          512,
+          1024
+        ],
+        "depth_backend": "pytorch",
+        "depth_input_size": [
+          518,
+          518
+        ],
+        "num_threads": 4,
+        "cold_model_load_ms": 630.05,
+        "warm_frames": 5,
+        "warm_mean_ms": 1817.61,
+        "warm_p50_ms": 1813.47,
+        "warm_p95_ms": 1832.04,
+        "effective_fps": 0.55,
+        "detected_objects_count": 3,
+        "memory_mb": {
+          "initial_rss_mb": 891.14,
+          "post_load_rss_mb": 975.35,
+          "after_warmup_rss_mb": 1531.88,
+          "peak_rss_mb": 1895.33,
+          "steady_state_rss_mb": 1895.33,
+          "warm_loop_rss_delta_mb": 43.45,
+          "per_frame_rss_mb": [
+            1851.88,
+            1851.88,
+            1862.57,
+            1895.33,
+            1895.33
+          ]
+        }
+      },
+      "fast_cpu": {
+        "profile": "fast_cpu",
+        "seg_backend": "onnx",
+        "seg_input_size": [
+          384,
+          768
+        ],
+        "depth_backend": "pytorch",
+        "depth_input_size": [
+          392,
+          392
+        ],
+        "num_threads": 4,
+        "cold_model_load_ms": 631.11,
+        "warm_frames": 5,
+        "warm_mean_ms": 978.95,
+        "warm_p50_ms": 965.87,
+        "warm_p95_ms": 1023.03,
+        "effective_fps": 1.021,
+        "detected_objects_count": 3,
+        "memory_mb": {
+          "initial_rss_mb": 1000.52,
+          "post_load_rss_mb": 1084.57,
+          "after_warmup_rss_mb": 1315.83,
+          "peak_rss_mb": 1423.83,
+          "steady_state_rss_mb": 1423.77,
+          "warm_loop_rss_delta_mb": -0.06,
+          "per_frame_rss_mb": [
+            1423.83,
+            1423.83,
+            1423.83,
+            1423.77,
+            1423.77
+          ]
+        }
+      }
+    }
+  },
+  "published_kitti_reference": {
+    "disclaimer": "Published literature reference only; NOT locally evaluated on the KITTI dataset. All latency, memory, and PyTorch-vs-ONNX parity metrics in 'measured_local_cpu_benchmarks' were measured directly on this machine.",
+    "models": [
+      {
+        "model": "Depth-Anything-V2-Metric-Outdoor-Small (ViT-S/14, 24.8M params)",
+        "output_type": "metric_meters",
+        "max_depth_m": 80.0,
+        "kitti_abs_rel": 0.075,
+        "kitti_rmse_m": 2.845,
+        "kitti_delta1": 0.946,
+        "source": "Yang et al., Depth Anything V2 (NeurIPS 2024, official repo benchmark)"
+      },
+      {
+        "model": "MiDaS DPT-Hybrid (legacy baseline, ~123M params)",
+        "output_type": "relative_inverse_depth_scale_shift_invariant",
+        "max_depth_m": null,
+        "kitti_abs_rel": null,
+        "kitti_rmse_m": null,
+        "kitti_delta1": 0.959,
+        "notes": "Requires per-image least-squares scale-and-shift alignment to ground truth to evaluate on KITTI; cannot directly output physical meters at inference.",
+        "source": "Ranftl et al., Vision Transformers for Dense Prediction (ICCV 2021)"
+      }
+    ]
+  }
+}

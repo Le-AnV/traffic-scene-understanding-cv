@@ -55,6 +55,7 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cfg.depth_medium_max_meters == 25.0
     assert cfg.depth_max_meters == 80.0
     assert cfg.inference_device == "cpu"
+    assert cfg.cpu_num_threads == 4
     assert cfg.resolved_seg_model_path == BASE_DIR / "checkpoints/best_segformer_b2_model.pth"
     assert cfg.resolved_seg_onnx_path == BASE_DIR / "checkpoints/segformer_b2.onnx"
     assert (
@@ -141,6 +142,8 @@ def test_configure_cpu_runtime_and_ort_options() -> None:
         assert session_options.intra_op_num_threads == 4
         assert session_options.inter_op_num_threads == 1
         assert session_options.execution_mode == ort.ExecutionMode.ORT_SEQUENTIAL
+        assert session_options.get_session_config_entry("session.intra_op.allow_spinning") == "0"
+        assert session_options.get_session_config_entry("session.inter_op.allow_spinning") == "0"
 
         assert resolve_cpu_threads(6) == 6
         assert resolve_cpu_threads(None) >= 1

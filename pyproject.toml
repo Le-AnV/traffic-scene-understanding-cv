@@ -54,9 +54,12 @@ torch = { index = "pytorch-cpu" }
 torchvision = { index = "pytorch-cpu" }
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit", "tests/integration"]
+testpaths = ["tests/unit", "tests/integration", "tests/performance"]
 python_files = ["test_*.py"]
 addopts = "-ra --strict-markers"
+markers = [
+    "performance: CPU latency and memory stability checks",
+]
 
 [tool.ruff]
 target-version = "py312"

@@ -35,7 +35,14 @@ def resolve_depth_backend(
     onnx_path: Path,
     device: torch.device,
 ) -> ResolvedDepthBackend:
-    """Select the concrete depth inference backend from policy, device, and ONNX availability."""
+    """Select the concrete depth inference backend from policy and file availability.
+
+    When ``backend="auto"``, prefers PyTorch (``torch.inference_mode()``) on both CPU
+    and CUDA because PyTorch's fused SDPA/oneDNN kernels outperform unfused ONNX Runtime
+    for DINOv2 ViT-S/14 on x86_64 AVX2 CPUs. Explicit ``backend="onnx"`` remains
+    available for ONNX-only deployments.
+    """
+    del device
     normalized = backend.lower()
     if normalized == "onnx":
         if not onnx_path.is_file():
@@ -43,11 +50,7 @@ def resolve_depth_backend(
                 f"ONNX depth backend requested, but model file does not exist: {onnx_path}"
             )
         return "onnx"
-    if normalized == "pytorch":
-        return "pytorch"
-    if normalized == "auto":
-        if device.type == "cpu" and onnx_path.is_file():
-            return "onnx"
+    if normalized in {"pytorch", "auto"}:
         return "pytorch"
     raise ValueError(f"Unsupported depth backend: {backend!r}")
 
@@ -56,9 +59,10 @@ class DepthPredictor:
     """High-level metric depth predictor for Depth Anything V2 Metric Outdoor Small.
 
     Outputs direct physical distance maps in **meters** (``~0m..80m``, where smaller
-    values are closer). When ``backend="auto"`` on CPU, prefers ONNX Runtime with
-    ``CPUExecutionProvider`` and ``ORT_ENABLE_ALL`` when the exported ``.onnx`` file
-    is available, falling back cleanly to PyTorch otherwise.
+    values are closer). When ``backend="auto"``, selects PyTorch CPU/CUDA
+    (``torch.inference_mode()``) based on local CPU benchmarks where fused SDPA
+    outperforms ONNX Runtime for DINOv2 ViT-S/14. Explicit ``backend="onnx"`` runs
+    ONNX Runtime with ``CPUExecutionProvider`` and ``ORT_ENABLE_ALL``.
     """
 
     def __init__(
