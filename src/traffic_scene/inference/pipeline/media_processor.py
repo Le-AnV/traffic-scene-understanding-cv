@@ -10,6 +10,7 @@ from pathlib import Path
 import cv2
 import torch
 
+from traffic_scene.core.config import settings
 from traffic_scene.core.runtime import resolve_device
 from traffic_scene.inference.depth.loader import load_depth_model
 from traffic_scene.inference.pipeline.config import (
@@ -17,7 +18,10 @@ from traffic_scene.inference.pipeline.config import (
     SEGMENTATION_MODEL_PATH,
 )
 from traffic_scene.inference.pipeline.frame_processor import process_single_frame
-from traffic_scene.inference.segmentation.loader import load_segmentation_model
+from traffic_scene.inference.segmentation.predictor import (
+    BackendName,
+    SegmentationPredictor,
+)
 from traffic_scene.utils.image_io import load_rgb_image
 
 logger = logging.getLogger(__name__)
@@ -31,13 +35,21 @@ class MediaProcessor:
         segmentation_model_path: str = SEGMENTATION_MODEL_PATH,
         depth_model_path: str = DEPTH_MODEL_PATH,
         device: torch.device | None = None,
+        segmentation_onnx_path: str | None = None,
+        segmentation_backend: BackendName | None = None,
+        num_threads: int | None = None,
     ) -> None:
         """Initialize the processor with model paths and target compute device."""
         self.device = resolve_device(device)
         self.segmentation_model_path = segmentation_model_path
+        self.segmentation_onnx_path = segmentation_onnx_path or str(
+            settings.resolved_seg_onnx_path
+        )
+        self.segmentation_backend = segmentation_backend or settings.seg_backend
+        self.num_threads = num_threads
         self.depth_model_path = depth_model_path
 
-        self.seg_model = None
+        self.seg_model: SegmentationPredictor | None = None
         self.depth_model = None
         self.depth_transform = None
 
@@ -45,9 +57,12 @@ class MediaProcessor:
         """Lazily load segmentation and depth models into memory."""
         if self.seg_model is None or self.depth_model is None:
             logger.info("Loading segmentation and depth models into memory...")
-            self.seg_model = load_segmentation_model(
+            self.seg_model = SegmentationPredictor(
                 model_path=self.segmentation_model_path,
+                onnx_path=self.segmentation_onnx_path,
+                backend=self.segmentation_backend,
                 device=self.device,
+                num_threads=self.num_threads,
             )
             self.depth_model, self.depth_transform = load_depth_model(
                 device=self.device,

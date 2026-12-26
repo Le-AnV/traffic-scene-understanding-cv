@@ -2,11 +2,16 @@
 
 import numpy as np
 
-# Default checkpoint path
-DEFAULT_MODEL_PATH = "checkpoints/best_unet_model.pth"
+from traffic_scene.core.config import settings
 
-# Preprocessing image size (height, width) for segmentation
-IMAGE_SIZE_SEGMENTATION: tuple[int, int] = (512, 1024)
+# Default model paths (configurable via environment / traffic_scene.core.config.Settings)
+DEFAULT_MODEL_PATH: str = settings.seg_model_path
+DEFAULT_ONNX_PATH: str = settings.seg_onnx_path
+
+# Default preprocessing image size (height, width) for segmentation
+IMAGE_SIZE_SEGMENTATION: tuple[int, int] = settings.seg_input_size
+
+NUM_CITYSCAPES_CLASSES = 19
 
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)

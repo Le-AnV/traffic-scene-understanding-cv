@@ -20,7 +20,10 @@ from traffic_scene.inference.pipeline.object_analysis import (
 from traffic_scene.inference.pipeline.schemas import SceneObjectDistance
 from traffic_scene.inference.pipeline.visualization import build_fusion_overlay
 from traffic_scene.inference.segmentation.postprocess import postprocess_segmentation
-from traffic_scene.inference.segmentation.predictor import segmentation_inference
+from traffic_scene.inference.segmentation.predictor import (
+    SegmentationPredictor,
+    segmentation_inference,
+)
 from traffic_scene.inference.segmentation.preprocess import (
     preprocess_segmentation_image,
 )
@@ -37,7 +40,7 @@ def process_single_frame(
 
     Args:
         image: Input RGB image as a uint8 NumPy array.
-        seg_model: Loaded segmentation model or predictor.
+        seg_model: Loaded ``SegmentationPredictor`` or PyTorch segmentation model.
         depth_model: Loaded depth estimation model.
         depth_transform: Depth preprocessing transform.
         device: PyTorch device for inference.
@@ -46,16 +49,19 @@ def process_single_frame(
         Tuple of ``(segmentation_color_mask, depth_heatmap, fusion_overlay, object_distances)``.
     """
     # 1. Semantic segmentation
-    segmentation_input = preprocess_segmentation_image(image)
-    segmentation_mask = segmentation_inference(
-        input_tensor=segmentation_input,
-        model=seg_model,
-        device=device,
-    )
-    segmentation_result = postprocess_segmentation(
-        mask=segmentation_mask,
-        original_image=image,
-    )
+    if isinstance(seg_model, SegmentationPredictor):
+        segmentation_result = seg_model.predict(image)
+    else:
+        segmentation_input = preprocess_segmentation_image(image)
+        segmentation_mask = segmentation_inference(
+            input_tensor=segmentation_input,
+            model=seg_model,
+            device=device,
+        )
+        segmentation_result = postprocess_segmentation(
+            mask=segmentation_mask,
+            original_image=image,
+        )
 
     segmentation_mask_clean = segmentation_result.mask.copy()
     segmentation_mask_clean[segmentation_mask_clean == 255] = 0

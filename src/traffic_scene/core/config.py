@@ -45,7 +45,7 @@ class Settings(BaseSettings):
 
     # Segmentation model settings
     seg_model_path: str = Field(
-        default="checkpoints/best_unet_model.pth",
+        default="checkpoints/best_segformer_b2_model.pth",
         validation_alias=AliasChoices("SEG_MODEL_PATH", "SEGMENTATION_MODEL_PATH"),
     )
     seg_onnx_path: str = Field(
