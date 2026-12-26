@@ -1,8 +1,30 @@
-# ENVIROMENTS
+# Python & virtual environments
 .venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
 
-# DATA
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Environment secrets
+.env
+
+# Datasets & runtime storage
 datasets/
+outputs/
+storage/
+app/storage/
 
-# MODELS
+# Model checkpoints & exported graphs
 checkpoints/
+*.pth
+*.pt
+*.onnx
+*.onnx.data
