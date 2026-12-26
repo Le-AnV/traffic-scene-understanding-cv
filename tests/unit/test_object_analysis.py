@@ -18,7 +18,10 @@ from traffic_scene.inference.pipeline.schemas import (
     MediaPipelineResult,
     SceneObjectDistance,
 )
-from traffic_scene.inference.pipeline.visualization import build_fusion_overlay
+from traffic_scene.inference.pipeline.visualization import (
+    build_fusion_overlay,
+    compute_label_placements,
+)
 from traffic_scene.inference.segmentation.config import (
     CITYSCAPES_CLASS_NAMES,
     CITYSCAPES_COLORS,
@@ -200,3 +203,107 @@ def test_schema_serialization_to_dict() -> None:
     assert payload["media_type"] == "image"
     assert payload["latency_ms"] == 42.5
     assert payload["object_distances"] == [obj_dict]
+
+
+def _make_scene_object(
+    class_name: str,
+    object_index: int,
+    median_depth: float,
+    distance_label: str,
+    centroid_x: float,
+    centroid_y: float,
+    pixel_count: int = 1200,
+) -> SceneObjectDistance:
+    """Create a deterministic SceneObjectDistance fixture for overlay layout tests."""
+    return SceneObjectDistance(
+        class_name=class_name,
+        object_index=object_index,
+        pixel_count=pixel_count,
+        median_depth=median_depth,
+        mean_depth=median_depth,
+        distance_label=distance_label,
+        distance_unit="meters",
+        centroid_x=centroid_x,
+        centroid_y=centroid_y,
+        display_label=(
+            f"{class_name.capitalize()} #{object_index} "
+            f"({distance_label.capitalize()}, {median_depth:.1f}m)"
+        ),
+    )
+
+
+def test_compute_label_placements_avoids_overlaps_for_crowded_centroids() -> None:
+    """Crowded centroids resolve to pairwise non-overlapping boxes within frame bounds."""
+    img_h, img_w = 1024, 2048
+    objects = [
+        _make_scene_object("car", 1, 22.3, "medium", 270.0, 470.0),
+        _make_scene_object("rider", 1, 55.3, "far", 1100.0, 415.0),
+        _make_scene_object("car", 2, 54.4, "far", 1140.0, 420.0),
+        _make_scene_object("person", 1, 19.1, "medium", 1910.0, 445.0),
+    ]
+
+    placements = compute_label_placements(objects, img_w=img_w, img_h=img_h)
+    assert len(placements) == 4
+
+    for idx, p1 in enumerate(placements):
+        assert 0 <= p1.box.x1 < p1.box.x2 <= img_w
+        assert 0 <= p1.box.y1 < p1.box.y2 <= img_h
+        for p2 in placements[idx + 1 :]:
+            assert not p1.box.intersects(p2.box), (
+                f"Label overlap between {p1.text!r} {p1.box} and {p2.text!r} {p2.box}"
+            )
+
+
+def test_compute_label_placements_clamps_edge_labels_with_margin() -> None:
+    """Labels anchored near all four corners stay strictly inside the safe edge margin."""
+    img_h, img_w = 1024, 2048
+    objects = [
+        _make_scene_object("car", 1, 8.0, "near", 5.0, 10.0),
+        _make_scene_object("person", 1, 19.1, "medium", 2040.0, 440.0),
+        _make_scene_object("bicycle", 1, 12.4, "medium", 10.0, 1018.0),
+        _make_scene_object("truck", 1, 32.0, "far", 2042.0, 1015.0),
+    ]
+
+    placements = compute_label_placements(objects, img_w=img_w, img_h=img_h)
+    assert len(placements) == 4
+
+    for placed in placements:
+        assert placed.box.x1 >= 6
+        assert placed.box.x2 <= img_w - 6
+        assert placed.box.y1 >= 6
+        assert placed.box.y2 <= img_h - 6
+
+
+def test_build_fusion_overlay_renders_colliding_objects_without_mutating_inputs() -> None:
+    """Rendering colliding labels preserves input arrays and API display_label strings."""
+    original = np.full((240, 480, 3), 60, dtype=np.uint8)
+    color_mask = np.full((240, 480, 3), [30, 120, 200], dtype=np.uint8)
+    original_snapshot = original.copy()
+    mask_snapshot = color_mask.copy()
+
+    objects = [
+        _make_scene_object("car", 1, 9.2, "near", 240.0, 120.0),
+        _make_scene_object("rider", 1, 18.4, "medium", 245.0, 122.0),
+        _make_scene_object("person", 1, 29.7, "far", 250.0, 124.0),
+    ]
+    labels_before = [item.display_label for item in objects]
+
+    annotated = build_fusion_overlay(
+        original_image=original,
+        segmentation_mask=color_mask,
+        object_distances=objects,
+        alpha=0.4,
+    )
+    unannotated = build_fusion_overlay(
+        original_image=original,
+        segmentation_mask=color_mask,
+        object_distances=[],
+        alpha=0.4,
+    )
+
+    assert annotated.shape == original.shape
+    assert annotated.dtype == np.uint8
+    assert np.array_equal(original, original_snapshot)
+    assert np.array_equal(color_mask, mask_snapshot)
+    assert [item.display_label for item in objects] == labels_before
+    assert not np.array_equal(annotated, unannotated)
