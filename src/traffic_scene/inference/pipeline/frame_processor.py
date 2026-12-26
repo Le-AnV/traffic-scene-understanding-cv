@@ -1,0 +1,88 @@
+"""Single-frame scene understanding execution combining segmentation and depth."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import torch
+
+from traffic_scene.inference.depth.predictor import depth_inference
+from traffic_scene.inference.depth.preprocess import preprocess_depth_image
+from traffic_scene.inference.pipeline.depth_utils import (
+    align_depth_to_image,
+    build_depth_heatmap,
+    normalize_depth,
+)
+from traffic_scene.inference.pipeline.object_analysis import (
+    analyze_class_depth_statistics,
+)
+from traffic_scene.inference.pipeline.schemas import SceneObjectDistance
+from traffic_scene.inference.pipeline.visualization import build_fusion_overlay
+from traffic_scene.inference.segmentation.postprocess import postprocess_segmentation
+from traffic_scene.inference.segmentation.predictor import segmentation_inference
+from traffic_scene.inference.segmentation.preprocess import (
+    preprocess_segmentation_image,
+)
+
+
+def process_single_frame(
+    image: np.ndarray,
+    seg_model: Any,
+    depth_model: torch.nn.Module,
+    depth_transform: Any,
+    device: torch.device,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[SceneObjectDistance]]:
+    """Process a single RGB frame through segmentation, depth estimation, and fusion.
+
+    Args:
+        image: Input RGB image as a uint8 NumPy array.
+        seg_model: Loaded segmentation model or predictor.
+        depth_model: Loaded depth estimation model.
+        depth_transform: Depth preprocessing transform.
+        device: PyTorch device for inference.
+
+    Returns:
+        Tuple of ``(segmentation_color_mask, depth_heatmap, fusion_overlay, object_distances)``.
+    """
+    # 1. Semantic segmentation
+    segmentation_input = preprocess_segmentation_image(image)
+    segmentation_mask = segmentation_inference(
+        input_tensor=segmentation_input,
+        model=seg_model,
+        device=device,
+    )
+    segmentation_result = postprocess_segmentation(
+        mask=segmentation_mask,
+        original_image=image,
+    )
+
+    segmentation_mask_clean = segmentation_result.mask.copy()
+    segmentation_mask_clean[segmentation_mask_clean == 255] = 0
+    segmentation_mask_clean[segmentation_mask_clean == 1] = 0
+
+    # 2. Monocular depth estimation
+    depth_input = preprocess_depth_image(image, depth_transform)
+    depth_prediction = depth_inference(depth_input.to(device), depth_model)
+    raw_depth_map = align_depth_to_image(depth_prediction, image)
+    depth_normalized = normalize_depth(raw_depth_map)
+    depth_heatmap = build_depth_heatmap(depth_normalized)
+
+    # 3. Fusion and object-level statistics
+    object_distances = analyze_class_depth_statistics(
+        segmentation_mask=segmentation_mask_clean,
+        depth_normalized=depth_normalized,
+        ego_vehicle_bottom_ratio=0.85,
+    )
+    fusion_overlay = build_fusion_overlay(
+        original_image=image,
+        segmentation_mask=segmentation_result.overlay,
+        object_distances=object_distances,
+    )
+
+    return (
+        segmentation_result.color_mask,
+        depth_heatmap,
+        fusion_overlay,
+        object_distances,
+    )
