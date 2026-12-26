@@ -4,140 +4,180 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Traffic Scene Understanding</title>
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-      rel="stylesheet"
-    />
     <link rel="stylesheet" href="/static/css/styles.css" />
   </head>
   <body>
-    <section class="hero py-5">
-      <div class="container">
-        <h1 class="display-6 fw-bold">Traffic Scene Understanding</h1>
-        <p class="lead mb-4">
-          Upload a street-scene image to run SegFormer-B2 semantic segmentation,
-          Depth Anything V2 metric depth estimation, and object distance analysis
-          in meters.
-        </p>
-        <form id="upload-form" class="row g-3 align-items-end">
-          <div class="col-md-8">
-            <input
-              id="media-file"
-              class="form-control"
-              type="file"
-              accept="image/*"
-              required
-            />
-          </div>
-          <div class="col-md-4">
-            <button
-              id="submit-btn"
-              class="btn btn-light text-primary w-100"
-              type="submit"
+    <header class="topbar">
+      <div class="topbar-inner">
+        <h1 class="brand-title">Traffic Scene Understanding</h1>
+        <form id="upload-form" class="upload-bar" novalidate>
+          <input
+            id="media-file"
+            class="sr-only"
+            type="file"
+            accept="image/*"
+          />
+          <label for="media-file" id="file-picker-btn" class="file-trigger">
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
             >
-              Run Inference
-            </button>
-          </div>
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span id="file-name">Choose image</span>
+          </label>
+          <button id="submit-btn" class="btn-primary" type="submit">
+            Run Inference
+          </button>
         </form>
       </div>
-    </section>
+    </header>
 
-    <main class="container py-5">
-      <div id="status" class="alert alert-info d-none" role="status"></div>
+    <main class="workspace">
+      <div id="status" class="status-line is-hidden" role="status" aria-live="polite"></div>
 
-      <div class="row g-4" id="results-row">
-        <div class="col-12">
-          <div class="result-card p-3">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-              <h5 class="mb-0">Input Preview</h5>
-              <span class="badge text-bg-light">Local Input</span>
-            </div>
-            <img
-              id="original-image"
-              class="result-image result-image--main d-none"
-              alt="Original input"
-            />
-          </div>
+      <section
+        id="empty-state"
+        class="dropzone"
+        role="button"
+        tabindex="0"
+        aria-label="Upload a street-scene image"
+      >
+        <div class="dropzone-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <polyline points="21 15 16 10 5 21" />
+          </svg>
         </div>
-      </div>
+        <p class="dropzone-title">Drop a street-scene image here, or browse to upload</p>
+        <p class="dropzone-hint">PNG, JPG, WebP</p>
+      </section>
 
-      <div class="row g-4 mt-2">
-        <div class="col-12">
-          <div class="result-card p-3">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-              <h5 class="mb-0">Scene Fusion</h5>
-              <div class="d-flex align-items-center gap-2">
-                <span id="latency-badge" class="badge text-bg-secondary d-none"></span>
-                <span class="badge text-bg-light">Segmentation + Depth</span>
-              </div>
-            </div>
+      <section id="results-section" class="results is-hidden">
+        <article class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Scene Fusion</h2>
+            <span id="latency-badge" class="meta-mono is-hidden"></span>
+          </div>
+          <figure class="media-frame media-frame--primary">
             <img
               id="fusion-image"
-              class="result-image result-image--main d-none"
+              class="result-image"
               alt="Scene fusion overlay"
+              data-zoom-title="Scene Fusion"
             />
-          </div>
-        </div>
-      </div>
+          </figure>
+        </article>
 
-      <div class="row g-4 mt-2">
-        <div class="col-md-6">
-          <div class="result-card p-3">
-            <h6 class="mb-3">Semantic Segmentation</h6>
-            <img
-              id="segmentation-image"
-              class="result-image result-image--small d-none"
-              alt="Semantic segmentation mask"
-            />
-          </div>
-        </div>
-        <div class="col-md-6">
-          <div class="result-card p-3">
-            <h6 class="mb-3">Metric Depth Map</h6>
-            <img
-              id="depth-image"
-              class="result-image result-image--small d-none"
-              alt="Metric depth map"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div id="objects-card-row" class="row g-4 mt-2 d-none">
-        <div class="col-12">
-          <div class="result-card p-4">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-              <div>
-                <h5 class="mb-0">Detected Objects &amp; Metric Distance</h5>
-                <small class="text-muted">
-                  Sorted from closest to farthest (Near &lt; 10m, Medium 10-25m, Far &gt;= 25m)
-                </small>
-              </div>
-              <span id="object-count-badge" class="badge text-bg-primary">0 objects</span>
+        <div class="views-grid">
+          <article class="panel">
+            <div class="panel-header panel-header--compact">
+              <h2 class="panel-title panel-title--sm">Original</h2>
             </div>
+            <figure class="media-frame">
+              <img
+                id="original-image"
+                class="result-image"
+                alt="Original input"
+                data-zoom-title="Original"
+              />
+            </figure>
+          </article>
 
-            <div id="objects-empty-state" class="text-muted py-3 d-none">
-              No salient traffic objects detected in this scene.
+          <article class="panel">
+            <div class="panel-header panel-header--compact">
+              <h2 class="panel-title panel-title--sm">Segmentation</h2>
             </div>
+            <figure class="media-frame">
+              <img
+                id="segmentation-image"
+                class="result-image"
+                alt="Semantic segmentation mask"
+                data-zoom-title="Segmentation"
+              />
+            </figure>
+          </article>
 
-            <div id="object-table-wrapper" class="table-responsive d-none">
-              <table id="object-distances-table" class="table table-hover align-middle mb-0">
-                <thead>
-                  <tr>
-                    <th scope="col">Class</th>
-                    <th scope="col">Instance</th>
-                    <th scope="col">Proximity</th>
-                    <th scope="col" class="text-end">Median Distance (m)</th>
-                    <th scope="col" class="text-end">Pixel Count</th>
-                  </tr>
-                </thead>
-                <tbody id="object-distances-body"></tbody>
-              </table>
+          <article class="panel">
+            <div class="panel-header panel-header--compact">
+              <h2 class="panel-title panel-title--sm">Metric Depth</h2>
             </div>
-          </div>
+            <figure class="media-frame">
+              <img
+                id="depth-image"
+                class="result-image"
+                alt="Metric depth map"
+                data-zoom-title="Metric Depth"
+              />
+            </figure>
+          </article>
         </div>
-      </div>
+
+        <section id="objects-card-row" class="panel is-hidden">
+          <div class="panel-header">
+            <div class="panel-heading-group">
+              <h2 class="panel-title">Detected Objects</h2>
+              <span class="panel-meta">Near &lt;10m &middot; Medium 10&ndash;25m &middot; Far &ge;25m</span>
+            </div>
+            <span id="object-count-badge" class="meta-mono">0 objects</span>
+          </div>
+
+          <p id="objects-empty-state" class="empty-note is-hidden">
+            No salient traffic objects detected in this scene.
+          </p>
+
+          <div id="object-table-wrapper" class="table-wrap is-hidden">
+            <table id="object-distances-table" class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Class</th>
+                  <th scope="col">Instance</th>
+                  <th scope="col">Proximity</th>
+                  <th scope="col" class="num-col">Median Distance (m)</th>
+                  <th scope="col" class="num-col">Pixel Count</th>
+                </tr>
+              </thead>
+              <tbody id="object-distances-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
     </main>
+
+    <dialog id="lightbox" class="lightbox" aria-labelledby="lightbox-title">
+      <div class="lightbox-frame">
+        <div class="lightbox-header">
+          <span id="lightbox-title" class="lightbox-title"></span>
+          <button
+            id="lightbox-close"
+            class="lightbox-close"
+            type="button"
+            aria-label="Close preview"
+          >
+            &times;
+          </button>
+        </div>
+        <div class="lightbox-body">
+          <img id="lightbox-image" class="lightbox-image" alt="" />
+        </div>
+      </div>
+    </dialog>
 
     <script src="/static/js/app.js"></script>
   </body>

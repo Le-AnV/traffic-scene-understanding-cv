@@ -113,7 +113,7 @@ def isolated_api_env(
 
 
 def test_health_and_frontend_landing_page() -> None:
-    """GET /api/health and GET / return HTTP 200 with metric depth table markup."""
+    """GET /api/health and GET / return HTTP 200 with minimal UI markup and metric table."""
     with TestClient(app) as client:
         health_resp = client.get("/api/health")
         assert health_resp.status_code == 200
@@ -124,6 +124,21 @@ def test_health_and_frontend_landing_page() -> None:
         assert "Traffic Scene Understanding" in home_resp.text
         assert "object-distances-table" in home_resp.text
         assert "Median Distance (m)" in home_resp.text
+        assert "upload-form" in home_resp.text
+        assert "fusion-image" in home_resp.text
+        assert "cdn.jsdelivr.net/npm/bootstrap" not in home_resp.text
+
+
+def test_frontend_static_assets_are_served() -> None:
+    """GET /static/css/styles.css and /static/js/app.js return HTTP 200 with content."""
+    with TestClient(app) as client:
+        css_resp = client.get("/static/css/styles.css")
+        assert css_resp.status_code == 200
+        assert len(css_resp.text.strip()) > 0
+
+        js_resp = client.get("/static/js/app.js")
+        assert js_resp.status_code == 200
+        assert len(js_resp.text.strip()) > 0
 
 
 def test_predict_loads_models_once_and_returns_real_metric_object_distances(
