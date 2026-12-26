@@ -15,8 +15,8 @@
       <div class="container">
         <h1 class="display-6 fw-bold">Traffic Scene Understanding</h1>
         <p class="lead mb-4">
-          Upload an image from your local machine to run semantic
-          segmentation and depth estimation.
+          Upload a street-scene image to run semantic segmentation, monocular
+          depth estimation, and object-level relative distance analysis.
         </p>
         <form id="upload-form" class="row g-3 align-items-end">
           <div class="col-md-8">
@@ -29,7 +29,11 @@
             />
           </div>
           <div class="col-md-4">
-            <button class="btn btn-light text-primary w-100" type="submit">
+            <button
+              id="submit-btn"
+              class="btn btn-light text-primary w-100"
+              type="submit"
+            >
               Run Inference
             </button>
           </div>
@@ -38,7 +42,7 @@
     </section>
 
     <main class="container py-5">
-      <div id="status" class="alert alert-info d-none"></div>
+      <div id="status" class="alert alert-info d-none" role="status"></div>
 
       <div class="row g-4" id="results-row">
         <div class="col-12">
@@ -50,7 +54,7 @@
             <img
               id="original-image"
               class="result-image result-image--main d-none"
-              alt="Original"
+              alt="Original input"
             />
           </div>
         </div>
@@ -60,13 +64,16 @@
         <div class="col-12">
           <div class="result-card p-3">
             <div class="d-flex justify-content-between align-items-center mb-3">
-              <h5 class="mb-0">Result</h5>
-              <span class="badge text-bg-light">Scene Fusion</span>
+              <h5 class="mb-0">Scene Fusion</h5>
+              <div class="d-flex align-items-center gap-2">
+                <span id="latency-badge" class="badge text-bg-secondary d-none"></span>
+                <span class="badge text-bg-light">Segmentation + Depth</span>
+              </div>
             </div>
             <img
               id="fusion-image"
               class="result-image result-image--main d-none"
-              alt="Fusion"
+              alt="Scene fusion overlay"
             />
           </div>
         </div>
@@ -75,22 +82,57 @@
       <div class="row g-4 mt-2">
         <div class="col-md-6">
           <div class="result-card p-3">
-            <h6 class="mb-3">Segmentation</h6>
+            <h6 class="mb-3">Semantic Segmentation</h6>
             <img
               id="segmentation-image"
               class="result-image result-image--small d-none"
-              alt="Segmentation"
+              alt="Semantic segmentation mask"
             />
           </div>
         </div>
         <div class="col-md-6">
           <div class="result-card p-3">
-            <h6 class="mb-3">Depth</h6>
+            <h6 class="mb-3">Relative Depth Map</h6>
             <img
               id="depth-image"
               class="result-image result-image--small d-none"
-              alt="Depth"
+              alt="Relative depth map"
             />
+          </div>
+        </div>
+      </div>
+
+      <div id="objects-card-row" class="row g-4 mt-2 d-none">
+        <div class="col-12">
+          <div class="result-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div>
+                <h5 class="mb-0">Detected Objects &amp; Relative Distance</h5>
+                <small class="text-muted">
+                  Sorted from closest to farthest (normalized depth: 0.000 = near, 1.000 = far)
+                </small>
+              </div>
+              <span id="object-count-badge" class="badge text-bg-primary">0 objects</span>
+            </div>
+
+            <div id="objects-empty-state" class="text-muted py-3 d-none">
+              No salient traffic objects detected in this scene.
+            </div>
+
+            <div id="object-table-wrapper" class="table-responsive d-none">
+              <table id="object-distances-table" class="table table-hover align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th scope="col">Class</th>
+                    <th scope="col">Instance</th>
+                    <th scope="col">Distance</th>
+                    <th scope="col" class="text-end">Median Depth</th>
+                    <th scope="col" class="text-end">Pixel Count</th>
+                  </tr>
+                </thead>
+                <tbody id="object-distances-body"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>

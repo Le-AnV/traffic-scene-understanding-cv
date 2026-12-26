@@ -53,12 +53,30 @@ img.result-image--small {
   font-weight: 600;
 }
 
-#object-list li {
-  padding: 0.55rem 0;
-  border-bottom: 1px solid #eef2f7;
+.numeric-cell {
+  font-variant-numeric: tabular-nums;
 }
 
-.near-item {
-  color: #dc2626;
+.distance-badge {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
   font-weight: 600;
+  line-height: 1.2;
+}
+
+.distance-badge--near {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.distance-badge--medium {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.distance-badge--far {
+  background-color: #dcfce7;
+  color: #15803d;
 }
