@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
-IMPORTANT_CLASSES: set[str] = {"person", "rider", "car", "truck", "bus"}
+import numpy as np
+
+IMPORTANT_CLASSES: set[str] = {
+    "person",
+    "rider",
+    "car",
+    "truck",
+    "bus",
+    "motorcycle",
+    "bicycle",
+}
 MIN_COMPONENT_AREA = 200
 
 
@@ -21,3 +32,47 @@ class SceneObjectDistance:
     centroid_x: float
     centroid_y: float
     display_label: str
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize object distance metadata to a JSON-compatible dictionary."""
+        return {
+            "class_name": self.class_name,
+            "object_index": int(self.object_index),
+            "pixel_count": int(self.pixel_count),
+            "median_depth": float(self.median_depth),
+            "mean_depth": float(self.mean_depth),
+            "distance_label": self.distance_label,
+            "centroid_x": float(self.centroid_x),
+            "centroid_y": float(self.centroid_y),
+            "display_label": self.display_label,
+        }
+
+
+@dataclass(slots=True)
+class FramePipelineResult:
+    """Typed output bundle returned after running inference on a single frame."""
+
+    segmentation_color_mask: np.ndarray
+    depth_heatmap: np.ndarray
+    fusion_overlay: np.ndarray
+    object_distances: list[SceneObjectDistance] = field(default_factory=list)
+    latency_ms: float = 0.0
+
+
+@dataclass(slots=True)
+class MediaPipelineResult:
+    """Typed output bundle returned after processing an image or video file."""
+
+    media_type: str
+    output_paths: dict[str, str]
+    object_distances: list[SceneObjectDistance] = field(default_factory=list)
+    latency_ms: float = 0.0
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize media pipeline results to a JSON-compatible dictionary."""
+        return {
+            "media_type": self.media_type,
+            "output_paths": dict(self.output_paths),
+            "object_distances": [item.to_dict() for item in self.object_distances],
+            "latency_ms": float(self.latency_ms),
+        }
