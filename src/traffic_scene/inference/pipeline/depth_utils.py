@@ -1,38 +1,44 @@
-"""Depth alignment, normalization, and heatmap visualization utilities."""
+"""Metric depth alignment, normalization, and heatmap visualization utilities."""
 
 from __future__ import annotations
 
-import cv2
 import numpy as np
 import torch
-import torch.nn.functional as F
+
+from traffic_scene.inference.depth.config import DEPTH_MAX_METERS
+from traffic_scene.inference.depth.postprocess import (
+    align_metric_depth,
+    build_depth_colormap,
+    normalize_depth_for_visualization,
+)
 
 
 def align_depth_to_image(
-    prediction: torch.Tensor,
+    prediction: torch.Tensor | np.ndarray,
     original_image: np.ndarray,
+    max_depth_meters: float | None = DEPTH_MAX_METERS,
 ) -> np.ndarray:
-    """Resize a depth prediction tensor to match the original image dimensions."""
-    height, width = original_image.shape[:2]
-    aligned_depth = F.interpolate(
-        prediction.unsqueeze(1),
-        size=(height, width),
-        mode="bicubic",
-        align_corners=False,
-    ).squeeze()
-    return aligned_depth.detach().cpu().numpy()
+    """Resize a raw metric depth prediction to match the original image dimensions in meters."""
+    return align_metric_depth(
+        prediction=prediction,
+        original_image=original_image,
+        max_depth_meters=max_depth_meters,
+    )
 
 
-def normalize_depth(raw_depth: np.ndarray) -> np.ndarray:
-    """Normalize inverse-depth values into [0, 1] where 0 is near and 1 is far."""
-    depth_min = raw_depth.min()
-    depth_max = raw_depth.max()
-    depth_normalized = (raw_depth - depth_min) / (depth_max - depth_min + 1e-8)
-    return (1.0 - depth_normalized).astype(np.float32)
+def build_depth_heatmap(
+    depth_meters: np.ndarray,
+    max_depth_meters: float | None = DEPTH_MAX_METERS,
+) -> np.ndarray:
+    """Build an RGB INFERNO heatmap from metric depth in meters (near=bright, far=dark)."""
+    return build_depth_colormap(
+        depth_meters=depth_meters,
+        max_depth_meters=max_depth_meters,
+    )
 
 
-def build_depth_heatmap(depth_normalized: np.ndarray) -> np.ndarray:
-    """Build an RGB INFERNO heatmap from a normalized depth map."""
-    depth_uint8 = (depth_normalized * 255).astype(np.uint8)
-    depth_colormap = cv2.applyColorMap(depth_uint8, cv2.COLORMAP_INFERNO)
-    return cv2.cvtColor(depth_colormap, cv2.COLOR_BGR2RGB)
+__all__ = [
+    "align_depth_to_image",
+    "build_depth_heatmap",
+    "normalize_depth_for_visualization",
+]

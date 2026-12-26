@@ -31,7 +31,7 @@ class InferenceService:
         self._processor = processor
 
     def warmup(self) -> None:
-        """Pre-load segmentation and depth models into memory."""
+        """Pre-load segmentation and metric depth models into memory."""
         self._processor.load_models()
 
     def process_media(self, media_path: str, media_type: str) -> dict[str, Any]:
@@ -88,14 +88,18 @@ class InferenceService:
     def _resolve_models(self) -> None:
         self.segmentation_model_path = str(settings.resolved_seg_model_path)
         self.segmentation_onnx_path = str(settings.resolved_seg_onnx_path)
-        self.depth_model_path = str(settings.resolved_depth_model_path)
+        self.depth_model_id = settings.depth_model_id
+        self.depth_onnx_path = str(settings.resolved_depth_onnx_path)
 
     def _build_default_processor(self) -> MediaProcessor:
         return MediaProcessor(
             segmentation_model_path=self.segmentation_model_path,
-            depth_model_path=self.depth_model_path,
+            depth_model_id=self.depth_model_id,
             segmentation_onnx_path=self.segmentation_onnx_path,
             segmentation_backend=settings.seg_backend,
+            depth_onnx_path=self.depth_onnx_path,
+            depth_backend=settings.depth_backend,
+            depth_input_size=settings.depth_input_size,
         )
 
     def _create_media_id(self, media_path: str) -> str:

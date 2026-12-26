@@ -94,7 +94,8 @@ function renderObjectDistances(items) {
 
     const medianDepthCell = document.createElement("td");
     medianDepthCell.className = "numeric-cell text-end";
-    medianDepthCell.textContent = Number(item.median_depth).toFixed(3);
+    const unitSuffix = item.distance_unit === "meters" || !item.distance_unit ? " m" : "";
+    medianDepthCell.textContent = `${Number(item.median_depth).toFixed(1)}${unitSuffix}`;
 
     const pixelCountCell = document.createElement("td");
     pixelCountCell.className = "numeric-cell text-end";

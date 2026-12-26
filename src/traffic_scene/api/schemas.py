@@ -12,7 +12,7 @@ class HealthResponse(BaseModel):
 
 
 class ObjectDistanceResponse(BaseModel):
-    """Serialized object-level depth statistics for a detected traffic object."""
+    """Serialized object-level metric distance statistics for a detected traffic object."""
 
     class_name: str
     object_index: int
@@ -20,6 +20,7 @@ class ObjectDistanceResponse(BaseModel):
     median_depth: float
     mean_depth: float
     distance_label: str
+    distance_unit: str = Field(default="meters")
     centroid_x: float
     centroid_y: float
     display_label: str

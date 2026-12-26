@@ -10,7 +10,7 @@ import torch
 
 from traffic_scene.core.runtime import resolve_device
 from traffic_scene.inference.pipeline.config import (
-    DEPTH_MODEL_PATH,
+    DEPTH_MODEL_ID,
     SEGMENTATION_MODEL_PATH,
 )
 from traffic_scene.inference.pipeline.media_processor import (
@@ -27,18 +27,18 @@ _CACHE_LOCK = threading.Lock()
 
 def get_cached_media_processor(
     segmentation_model_path: str = SEGMENTATION_MODEL_PATH,
-    depth_model_path: str = DEPTH_MODEL_PATH,
+    depth_model_id: str = DEPTH_MODEL_ID,
     device: torch.device | None = None,
 ) -> MediaProcessor:
-    """Return a cached ``MediaProcessor`` keyed by model paths and compute device."""
+    """Return a cached ``MediaProcessor`` keyed by model identifiers and compute device."""
     resolved_device = resolve_device(device)
-    cache_key = (segmentation_model_path, depth_model_path, str(resolved_device))
+    cache_key = (segmentation_model_path, depth_model_id, str(resolved_device))
     with _CACHE_LOCK:
         processor = _PROCESSOR_CACHE.get(cache_key)
         if processor is None:
             processor = MediaProcessor(
                 segmentation_model_path=segmentation_model_path,
-                depth_model_path=depth_model_path,
+                depth_model_id=depth_model_id,
                 device=resolved_device,
             )
             _PROCESSOR_CACHE[cache_key] = processor
@@ -56,7 +56,7 @@ def run_scene_understanding_pipeline(
     output_dir: str = "outputs",
     device: torch.device | None = None,
     segmentation_model_path: str = SEGMENTATION_MODEL_PATH,
-    depth_model_path: str = DEPTH_MODEL_PATH,
+    depth_model_id: str = DEPTH_MODEL_ID,
     processor: MediaProcessor | None = None,
 ) -> MediaPipelineResult:
     """Detect input media type (image or video) and run the full pipeline.
@@ -69,12 +69,12 @@ def run_scene_understanding_pipeline(
         output_dir: Directory where output artifacts will be written.
         device: Optional PyTorch device override.
         segmentation_model_path: Path to the segmentation model checkpoint.
-        depth_model_path: Path to the depth estimation model checkpoint.
+        depth_model_id: Hugging Face model ID for Depth Anything V2 Metric Outdoor Small.
         processor: Optional pre-configured ``MediaProcessor`` to reuse.
 
     Returns:
         Structured ``MediaPipelineResult`` containing output paths, detected object
-        distances, and inference latency.
+        distances in meters, and inference latency.
     """
     file_type = get_file_type(input_path)
     if file_type == "unsupported":
@@ -83,7 +83,7 @@ def run_scene_understanding_pipeline(
     Path(output_dir).mkdir(parents=True, exist_ok=True)
     active_processor = processor or get_cached_media_processor(
         segmentation_model_path=segmentation_model_path,
-        depth_model_path=depth_model_path,
+        depth_model_id=depth_model_id,
         device=device,
     )
 

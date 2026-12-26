@@ -5,6 +5,10 @@ from traffic_scene.inference.pipeline.frame_processor import (
     process_single_frame,
 )
 from traffic_scene.inference.pipeline.media_processor import MediaProcessor, get_file_type
+from traffic_scene.inference.pipeline.object_analysis import (
+    analyze_class_depth_statistics,
+    classify_metric_distance,
+)
 from traffic_scene.inference.pipeline.runner import (
     clear_processor_cache,
     get_cached_media_processor,
@@ -25,6 +29,8 @@ __all__ = [
     "MediaPipelineResult",
     "MediaProcessor",
     "SceneObjectDistance",
+    "analyze_class_depth_statistics",
+    "classify_metric_distance",
     "clean_segmentation_mask",
     "clear_processor_cache",
     "get_cached_media_processor",
