@@ -106,8 +106,9 @@ class Settings(BaseSettings):
         default="cpu",
         validation_alias=AliasChoices("INFERENCE_DEVICE"),
     )
+    # 4 intra-op threads measured optimal on 8-core dual-CCX Ryzen 7 4700U (0 = auto-detect)
     cpu_num_threads: int = Field(
-        default=0,
+        default=4,
         ge=0,
         validation_alias=AliasChoices("CPU_NUM_THREADS"),
     )

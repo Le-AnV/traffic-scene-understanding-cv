@@ -97,13 +97,13 @@ def test_heatmap_orientation_closer_is_brighter() -> None:
 
 
 def test_resolve_depth_backend(tmp_path: Path) -> None:
-    """Auto depth backend selects ONNX on CPU when available and falls back to PyTorch."""
+    """Auto depth backend prefers PyTorch CPU (fused SDPA) while explicit ONNX stays supported."""
     existing = tmp_path / "depth.onnx"
     existing.write_bytes(b"stub")
     missing = tmp_path / "missing.onnx"
     cpu = torch.device("cpu")
 
-    assert resolve_depth_backend("auto", existing, cpu) == "onnx"
+    assert resolve_depth_backend("auto", existing, cpu) == "pytorch"
     assert resolve_depth_backend("auto", missing, cpu) == "pytorch"
     assert resolve_depth_backend("pytorch", existing, cpu) == "pytorch"
     assert resolve_depth_backend("onnx", existing, cpu) == "onnx"
@@ -130,16 +130,8 @@ def test_depth_pytorch_vs_onnx_live_parity(
     depth_onnx_path: Path,
     synthetic_traffic_image: np.ndarray,
 ) -> None:
-    """PyTorch CPU and ONNX Runtime CPU metric depth predictions match closely in meters."""
+    """PyTorch CPU (auto default) and explicit ONNX Runtime CPU predictions match closely."""
     pt_predictor = DepthPredictor(
-        model_id=DEFAULT_DEPTH_MODEL_ID,
-        onnx_path=depth_onnx_path,
-        backend="pytorch",
-        device="cpu",
-        input_size=392,
-        keep_aspect_ratio=False,
-    )
-    ort_predictor = DepthPredictor(
         model_id=DEFAULT_DEPTH_MODEL_ID,
         onnx_path=depth_onnx_path,
         backend="auto",
@@ -147,6 +139,15 @@ def test_depth_pytorch_vs_onnx_live_parity(
         input_size=392,
         keep_aspect_ratio=False,
     )
+    ort_predictor = DepthPredictor(
+        model_id=DEFAULT_DEPTH_MODEL_ID,
+        onnx_path=depth_onnx_path,
+        backend="onnx",
+        device="cpu",
+        input_size=392,
+        keep_aspect_ratio=False,
+    )
+    assert pt_predictor.backend == "pytorch"
     assert ort_predictor.backend == "onnx"
 
     pt_meters = pt_predictor.predict_meters(synthetic_traffic_image)
@@ -175,7 +176,7 @@ def test_end_to_end_real_onnx_segformer_and_depth_single_frame(
     depth_onnx_path: Path,
     synthetic_traffic_image: np.ndarray,
 ) -> None:
-    """Full end-to-end single-frame smoke test using BOTH real SegFormer-B2 + Depth V2 ONNX."""
+    """Full end-to-end single-frame smoke test using real SegFormer-B2 ONNX + Depth V2 ONNX."""
     seg_predictor = SegmentationPredictor(
         model_path=seg_checkpoint_path,
         onnx_path=seg_onnx_path,
@@ -186,7 +187,7 @@ def test_end_to_end_real_onnx_segformer_and_depth_single_frame(
     depth_predictor = DepthPredictor(
         model_id=DEFAULT_DEPTH_MODEL_ID,
         onnx_path=depth_onnx_path,
-        backend="auto",
+        backend="onnx",
         device="cpu",
         input_size=392,
         keep_aspect_ratio=False,

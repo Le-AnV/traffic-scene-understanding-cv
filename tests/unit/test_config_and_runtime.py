@@ -55,6 +55,7 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cfg.depth_medium_max_meters == 25.0
     assert cfg.depth_max_meters == 80.0
     assert cfg.inference_device == "cpu"
+    assert cfg.cpu_num_threads == 4
     assert cfg.resolved_seg_model_path == BASE_DIR / "checkpoints/best_segformer_b2_model.pth"
     assert cfg.resolved_seg_onnx_path == BASE_DIR / "checkpoints/segformer_b2.onnx"
     assert (
