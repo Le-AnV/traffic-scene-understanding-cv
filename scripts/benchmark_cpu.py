@@ -29,7 +29,7 @@ import torch
 import transformers
 
 from traffic_scene.core.config import resolve_project_path, settings
-from traffic_scene.core.runtime import configure_cpu_runtime, resolve_cpu_threads
+from traffic_scene.core.runtime import configure_cpu_runtime
 from traffic_scene.inference.depth.predictor import DepthPredictor
 from traffic_scene.inference.pipeline.frame_processor import process_single_frame
 from traffic_scene.inference.segmentation.predictor import SegmentationPredictor
@@ -629,8 +629,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--threads",
         type=int,
-        default=resolve_cpu_threads(),
-        help="Primary CPU thread count for model benchmarks.",
+        default=None,
+        help=(
+            "Optional explicit CPU thread count override for model & end-to-end benchmarks "
+            "(defaults to the optimal thread count selected by thread scaling)."
+        ),
     )
     parser.add_argument(
         "--warmup-runs",
@@ -684,7 +687,11 @@ def main() -> None:
         warmup_runs=args.warmup_runs,
         timed_runs=args.timed_runs,
     )
-    optimal_threads = int(thread_scaling["recommended_cpu_num_threads"])
+    optimal_threads = (
+        int(args.threads)
+        if args.threads is not None and args.threads > 0
+        else int(thread_scaling["recommended_cpu_num_threads"])
+    )
 
     segformer_results = benchmark_segformer(
         image=image,

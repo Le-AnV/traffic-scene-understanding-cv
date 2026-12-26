@@ -67,6 +67,10 @@ def configure_cpu_runtime(num_threads: int | None = None) -> int:
 def build_ort_session_options(num_threads: int | None = None) -> ort.SessionOptions:
     """Create optimized ONNX Runtime SessionOptions for CPU execution.
 
+    Disables thread-pool spin-waiting so ORT worker threads yield immediately after
+    ``session.run()`` instead of contending with PyTorch OpenMP threads during hybrid
+    ONNX + PyTorch pipelines.
+
     Args:
         num_threads: Optional explicit intra-op thread count.
 
@@ -79,4 +83,6 @@ def build_ort_session_options(num_threads: int | None = None) -> ort.SessionOpti
     session_options.intra_op_num_threads = threads
     session_options.inter_op_num_threads = 1
     session_options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+    session_options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    session_options.add_session_config_entry("session.inter_op.allow_spinning", "0")
     return session_options

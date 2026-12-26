@@ -142,6 +142,8 @@ def test_configure_cpu_runtime_and_ort_options() -> None:
         assert session_options.intra_op_num_threads == 4
         assert session_options.inter_op_num_threads == 1
         assert session_options.execution_mode == ort.ExecutionMode.ORT_SEQUENTIAL
+        assert session_options.get_session_config_entry("session.intra_op.allow_spinning") == "0"
+        assert session_options.get_session_config_entry("session.inter_op.allow_spinning") == "0"
 
         assert resolve_cpu_threads(6) == 6
         assert resolve_cpu_threads(None) >= 1

@@ -42,18 +42,28 @@ def test_warm_inference_is_faster_than_cold_load_plus_first_frame(
         device=torch.device("cpu"),
     )
 
+    assert not processor.is_loaded
     t0 = time.perf_counter()
-    processor.process_image(str(input_path), str(tmp_path / "cold"))
+    cold_result = processor.process_image(str(input_path), str(tmp_path / "cold"))
     cold_total_ms = (time.perf_counter() - t0) * 1000.0
+    assert processor.is_loaded
+    assert cold_result.latency_ms > 0.0
 
-    t1 = time.perf_counter()
-    warm_result = processor.process_image(str(input_path), str(tmp_path / "warm"))
-    warm_total_ms = (time.perf_counter() - t1) * 1000.0
+    warm_times_ms: list[float] = []
+    for idx in range(3):
+        t_start = time.perf_counter()
+        warm_result = processor.process_image(str(input_path), str(tmp_path / f"warm_{idx}"))
+        warm_times_ms.append((time.perf_counter() - t_start) * 1000.0)
+        assert warm_result.latency_ms > 0.0
+        assert processor.is_loaded
 
+    warm_median_ms = float(np.median(warm_times_ms))
     assert cold_total_ms > 0.0
-    assert warm_total_ms > 0.0
-    assert warm_result.latency_ms > 0.0
-    assert warm_total_ms < cold_total_ms
+    assert warm_median_ms > 0.0
+    assert warm_median_ms < cold_total_ms, (
+        f"Expected median warm latency ({warm_median_ms:.1f}ms) < cold+first "
+        f"({cold_total_ms:.1f}ms); warm runs={warm_times_ms}"
+    )
 
 
 @pytest.mark.performance
