@@ -9,6 +9,7 @@ import onnxruntime as ort
 import pytest
 import torch
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from traffic_scene.api.main import app
 from traffic_scene.core.config import BASE_DIR, Settings, resolve_project_path
@@ -21,7 +22,7 @@ from traffic_scene.core.runtime import (
 
 
 def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Default Settings should point to SegFormer-B2 checkpoint, ONNX path, and CPU mode."""
+    """Default Settings should point to SegFormer-B2, Depth Anything V2 Metric, and CPU mode."""
     for env_key in (
         "SEG_MODEL_PATH",
         "SEGMENTATION_MODEL_PATH",
@@ -29,6 +30,13 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
         "SEG_BACKEND",
         "SEG_INPUT_HEIGHT",
         "SEG_INPUT_WIDTH",
+        "DEPTH_MODEL_ID",
+        "DEPTH_ONNX_PATH",
+        "DEPTH_BACKEND",
+        "DEPTH_INPUT_SIZE",
+        "DEPTH_NEAR_MAX_METERS",
+        "DEPTH_MEDIUM_MAX_METERS",
+        "DEPTH_MAX_METERS",
         "INFERENCE_DEVICE",
         "CPU_NUM_THREADS",
     ):
@@ -39,9 +47,20 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cfg.seg_onnx_path == "checkpoints/segformer_b2.onnx"
     assert cfg.seg_backend == "auto"
     assert cfg.seg_input_size == (512, 1024)
+    assert cfg.depth_model_id == "depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf"
+    assert cfg.depth_onnx_path == "checkpoints/depth_anything_v2_metric_outdoor_small.onnx"
+    assert cfg.depth_backend == "auto"
+    assert cfg.depth_input_size == 518
+    assert cfg.depth_near_max_meters == 10.0
+    assert cfg.depth_medium_max_meters == 25.0
+    assert cfg.depth_max_meters == 80.0
     assert cfg.inference_device == "cpu"
     assert cfg.resolved_seg_model_path == BASE_DIR / "checkpoints/best_segformer_b2_model.pth"
     assert cfg.resolved_seg_onnx_path == BASE_DIR / "checkpoints/segformer_b2.onnx"
+    assert (
+        cfg.resolved_depth_onnx_path
+        == BASE_DIR / "checkpoints/depth_anything_v2_metric_outdoor_small.onnx"
+    )
 
 
 def test_settings_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -51,6 +70,9 @@ def test_settings_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SEG_BACKEND", "onnx")
     monkeypatch.setenv("SEG_INPUT_HEIGHT", "384")
     monkeypatch.setenv("SEG_INPUT_WIDTH", "768")
+    monkeypatch.setenv("DEPTH_BACKEND", "pytorch")
+    monkeypatch.setenv("DEPTH_INPUT_SIZE", "392")
+    monkeypatch.setenv("DEPTH_NEAR_MAX_METERS", "8.0")
     monkeypatch.setenv("CPU_NUM_THREADS", "4")
 
     cfg = Settings(_env_file=None)
@@ -58,7 +80,19 @@ def test_settings_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cfg.seg_onnx_path == "custom/model.onnx"
     assert cfg.seg_backend == "onnx"
     assert cfg.seg_input_size == (384, 768)
+    assert cfg.depth_backend == "pytorch"
+    assert cfg.depth_input_size == 392
+    assert cfg.depth_near_max_meters == 8.0
     assert cfg.cpu_num_threads == 4
+
+
+def test_settings_depth_input_size_must_be_multiple_of_14(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """DEPTH_INPUT_SIZE not divisible by 14 should raise a ValidationError."""
+    monkeypatch.setenv("DEPTH_INPUT_SIZE", "500")
+    with pytest.raises(ValidationError, match="divisible by 14"):
+        Settings(_env_file=None)
 
 
 def test_settings_legacy_segmentation_env_alias(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -35,6 +35,15 @@ def seg_onnx_path() -> Path:
 
 
 @pytest.fixture(scope="session")
+def depth_onnx_path() -> Path:
+    """Return the local Depth Anything V2 Metric Outdoor Small ONNX model path if present."""
+    path = settings.resolved_depth_onnx_path
+    if not path.is_file():
+        pytest.skip(f"Depth Anything V2 ONNX model not found locally: {path}")
+    return path
+
+
+@pytest.fixture(scope="session")
 def synthetic_traffic_image() -> np.ndarray:
     """Generate a deterministic structured RGB uint8 scene image (720x1280x3)."""
     height, width = 720, 1280
