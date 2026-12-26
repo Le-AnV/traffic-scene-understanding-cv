@@ -28,6 +28,18 @@ from traffic_scene.inference.segmentation.preprocess import (
     preprocess_segmentation_image,
 )
 
+IGNORE_LABEL_ID = 255
+
+
+def clean_segmentation_mask(mask: np.ndarray) -> np.ndarray:
+    """Return a copy of the class-ID mask with Cityscapes ignore labels (255) neutralized.
+
+    Preserves all 19 valid Cityscapes trainIds (0..18), including sidewalk (class ID 1).
+    """
+    cleaned = mask.copy()
+    cleaned[cleaned == IGNORE_LABEL_ID] = 0
+    return cleaned
+
 
 def process_single_frame(
     image: np.ndarray,
@@ -63,9 +75,7 @@ def process_single_frame(
             original_image=image,
         )
 
-    segmentation_mask_clean = segmentation_result.mask.copy()
-    segmentation_mask_clean[segmentation_mask_clean == 255] = 0
-    segmentation_mask_clean[segmentation_mask_clean == 1] = 0
+    segmentation_mask_clean = clean_segmentation_mask(segmentation_result.mask)
 
     # 2. Monocular depth estimation
     depth_input = preprocess_depth_image(image, depth_transform)
@@ -82,7 +92,7 @@ def process_single_frame(
     )
     fusion_overlay = build_fusion_overlay(
         original_image=image,
-        segmentation_mask=segmentation_result.overlay,
+        segmentation_mask=segmentation_result.color_mask,
         object_distances=object_distances,
     )
 
