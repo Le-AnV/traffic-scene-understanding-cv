@@ -15,8 +15,9 @@
       <div class="container">
         <h1 class="display-6 fw-bold">Traffic Scene Understanding</h1>
         <p class="lead mb-4">
-          Upload a street-scene image to run semantic segmentation, monocular
-          depth estimation, and object-level relative distance analysis.
+          Upload a street-scene image to run SegFormer-B2 semantic segmentation,
+          Depth Anything V2 metric depth estimation, and object distance analysis
+          in meters.
         </p>
         <form id="upload-form" class="row g-3 align-items-end">
           <div class="col-md-8">
@@ -92,11 +93,11 @@
         </div>
         <div class="col-md-6">
           <div class="result-card p-3">
-            <h6 class="mb-3">Relative Depth Map</h6>
+            <h6 class="mb-3">Metric Depth Map</h6>
             <img
               id="depth-image"
               class="result-image result-image--small d-none"
-              alt="Relative depth map"
+              alt="Metric depth map"
             />
           </div>
         </div>
@@ -107,9 +108,9 @@
           <div class="result-card p-4">
             <div class="d-flex justify-content-between align-items-center mb-3">
               <div>
-                <h5 class="mb-0">Detected Objects &amp; Relative Distance</h5>
+                <h5 class="mb-0">Detected Objects &amp; Metric Distance</h5>
                 <small class="text-muted">
-                  Sorted from closest to farthest (normalized depth: 0.000 = near, 1.000 = far)
+                  Sorted from closest to farthest (Near &lt; 10m, Medium 10-25m, Far &gt;= 25m)
                 </small>
               </div>
               <span id="object-count-badge" class="badge text-bg-primary">0 objects</span>
@@ -125,8 +126,8 @@
                   <tr>
                     <th scope="col">Class</th>
                     <th scope="col">Instance</th>
-                    <th scope="col">Distance</th>
-                    <th scope="col" class="text-end">Median Depth</th>
+                    <th scope="col">Proximity</th>
+                    <th scope="col" class="text-end">Median Distance (m)</th>
                     <th scope="col" class="text-end">Pixel Count</th>
                   </tr>
                 </thead>

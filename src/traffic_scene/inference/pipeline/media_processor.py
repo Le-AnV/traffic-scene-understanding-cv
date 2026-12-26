@@ -15,9 +15,9 @@ import torch
 
 from traffic_scene.core.config import settings
 from traffic_scene.core.runtime import resolve_device
-from traffic_scene.inference.depth.loader import load_depth_model
+from traffic_scene.inference.depth.predictor import DepthBackendName, DepthPredictor
 from traffic_scene.inference.pipeline.config import (
-    DEPTH_MODEL_PATH,
+    DEPTH_MODEL_ID,
     SEGMENTATION_MODEL_PATH,
 )
 from traffic_scene.inference.pipeline.frame_processor import process_single_frame
@@ -40,25 +40,31 @@ class MediaProcessor:
     def __init__(
         self,
         segmentation_model_path: str = SEGMENTATION_MODEL_PATH,
-        depth_model_path: str = DEPTH_MODEL_PATH,
+        depth_model_id: str = DEPTH_MODEL_ID,
         device: torch.device | None = None,
         segmentation_onnx_path: str | None = None,
         segmentation_backend: BackendName | None = None,
+        depth_onnx_path: str | None = None,
+        depth_backend: DepthBackendName | None = None,
+        depth_input_size: int | None = None,
         num_threads: int | None = None,
     ) -> None:
-        """Initialize the processor with model paths and target compute device."""
+        """Initialize the processor with segmentation/depth model settings and device."""
         self.device = resolve_device(device)
         self.segmentation_model_path = segmentation_model_path
         self.segmentation_onnx_path = segmentation_onnx_path or str(
             settings.resolved_seg_onnx_path
         )
         self.segmentation_backend = segmentation_backend or settings.seg_backend
+
+        self.depth_model_id = depth_model_id
+        self.depth_onnx_path = depth_onnx_path or str(settings.resolved_depth_onnx_path)
+        self.depth_backend = depth_backend or settings.depth_backend
+        self.depth_input_size = depth_input_size or settings.depth_input_size
         self.num_threads = num_threads
-        self.depth_model_path = depth_model_path
 
         self.seg_model: Any = None
         self.depth_model: Any = None
-        self.depth_transform: Any = None
         self._load_lock = threading.Lock()
 
     @property
@@ -67,13 +73,13 @@ class MediaProcessor:
         return self.seg_model is not None and self.depth_model is not None
 
     def load_models(self) -> None:
-        """Thread-safely load segmentation and depth models once into memory."""
+        """Thread-safely load segmentation and metric depth predictors once into memory."""
         if self.is_loaded:
             return
         with self._load_lock:
             if self.is_loaded:
                 return
-            logger.info("Loading segmentation and depth models into memory...")
+            logger.info("Loading segmentation and metric depth predictors into memory...")
             self.seg_model = SegmentationPredictor(
                 model_path=self.segmentation_model_path,
                 onnx_path=self.segmentation_onnx_path,
@@ -81,11 +87,19 @@ class MediaProcessor:
                 device=self.device,
                 num_threads=self.num_threads,
             )
-            self.depth_model, self.depth_transform = load_depth_model(
+            self.depth_model = DepthPredictor(
+                model_id=self.depth_model_id,
+                onnx_path=self.depth_onnx_path,
+                backend=self.depth_backend,
                 device=self.device,
-                model_path=self.depth_model_path,
+                input_size=self.depth_input_size,
+                num_threads=self.num_threads,
             )
-            logger.info("Models loaded successfully.")
+            logger.info(
+                "Predictors loaded successfully (seg=%s, depth=%s).",
+                getattr(self.seg_model, "backend", "custom"),
+                getattr(self.depth_model, "backend", "custom"),
+            )
 
     def _load_models(self) -> None:
         """Backward-compatible alias for ``load_models``."""
@@ -108,7 +122,6 @@ class MediaProcessor:
                 image=image,
                 seg_model=self.seg_model,
                 depth_model=self.depth_model,
-                depth_transform=self.depth_transform,
                 device=self.device,
             )
         )
@@ -182,7 +195,6 @@ class MediaProcessor:
                 image=frame_rgb,
                 seg_model=self.seg_model,
                 depth_model=self.depth_model,
-                depth_transform=self.depth_transform,
                 device=self.device,
             )
 
