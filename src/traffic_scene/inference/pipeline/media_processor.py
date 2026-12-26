@@ -44,6 +44,7 @@ class MediaProcessor:
         device: torch.device | None = None,
         segmentation_onnx_path: str | None = None,
         segmentation_backend: BackendName | None = None,
+        segmentation_input_size: tuple[int, int] | None = None,
         depth_onnx_path: str | None = None,
         depth_backend: DepthBackendName | None = None,
         depth_input_size: int | None = None,
@@ -56,6 +57,7 @@ class MediaProcessor:
             settings.resolved_seg_onnx_path
         )
         self.segmentation_backend = segmentation_backend or settings.seg_backend
+        self.segmentation_input_size = segmentation_input_size or settings.seg_input_size
 
         self.depth_model_id = depth_model_id
         self.depth_onnx_path = depth_onnx_path or str(settings.resolved_depth_onnx_path)
@@ -85,6 +87,7 @@ class MediaProcessor:
                 onnx_path=self.segmentation_onnx_path,
                 backend=self.segmentation_backend,
                 device=self.device,
+                input_size=self.segmentation_input_size,
                 num_threads=self.num_threads,
             )
             self.depth_model = DepthPredictor(

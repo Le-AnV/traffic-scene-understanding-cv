@@ -158,6 +158,12 @@ def get_process_rss_mb() -> float:
     return psutil.Process().memory_info().rss / (1024 * 1024)
 
 
+def thermal_cooldown(seconds: float) -> None:
+    """Pause briefly between heavy CPU sections to prevent laptop PROCHOT thermal throttling."""
+    if seconds > 0:
+        time.sleep(seconds)
+
+
 def measure_timings(
     fn: Callable[[], Any],
     warmup_runs: int = 1,
@@ -197,6 +203,7 @@ def benchmark_segformer(
     num_threads: int,
     warmup_runs: int,
     timed_runs: int,
+    cooldown_seconds: float = 0.0,
 ) -> dict[str, Any]:
     """Benchmark SegFormer-B2 PyTorch CPU vs ONNX Runtime CPU with isolated RAM footprints."""
     configure_cpu_runtime(num_threads)
@@ -223,6 +230,7 @@ def benchmark_segformer(
         )
     del pt_predictor
     gc.collect()
+    thermal_cooldown(cooldown_seconds)
 
     # Measure ONNX Runtime cleanly without holding PyTorch weights in RAM simultaneously
     results: dict[str, Any] = {}
@@ -277,6 +285,7 @@ def benchmark_depth(
     num_threads: int,
     warmup_runs: int,
     timed_runs: int,
+    cooldown_seconds: float = 0.0,
 ) -> dict[str, Any]:
     """Benchmark Depth Anything V2 Metric Outdoor Small (PyTorch vs ONNX) with isolated RAM."""
     configure_cpu_runtime(num_threads)
@@ -310,6 +319,7 @@ def benchmark_depth(
         )
     del pt_predictor
     gc.collect()
+    thermal_cooldown(cooldown_seconds)
 
     results: dict[str, Any] = {}
     ort_predictor = DepthPredictor(
@@ -653,6 +663,12 @@ def parse_args() -> argparse.Namespace:
         default=5,
         help="Warm frames per end-to-end pipeline profile.",
     )
+    parser.add_argument(
+        "--cooldown-seconds",
+        type=float,
+        default=5.0,
+        help="Cooldown pause between benchmark sections to prevent mobile CPU thermal throttling.",
+    )
     return parser.parse_args()
 
 
@@ -693,6 +709,7 @@ def main() -> None:
         else int(thread_scaling["recommended_cpu_num_threads"])
     )
 
+    thermal_cooldown(args.cooldown_seconds)
     segformer_results = benchmark_segformer(
         image=image,
         checkpoint_path=seg_ckpt,
@@ -700,7 +717,10 @@ def main() -> None:
         num_threads=optimal_threads,
         warmup_runs=args.warmup_runs,
         timed_runs=args.timed_runs,
+        cooldown_seconds=args.cooldown_seconds,
     )
+
+    thermal_cooldown(args.cooldown_seconds)
     depth_results = benchmark_depth(
         image=image,
         model_id=depth_model_id,
@@ -708,8 +728,10 @@ def main() -> None:
         num_threads=optimal_threads,
         warmup_runs=args.warmup_runs,
         timed_runs=args.timed_runs,
+        cooldown_seconds=args.cooldown_seconds,
     )
 
+    thermal_cooldown(args.cooldown_seconds)
     e2e_quality = benchmark_end_to_end_profile(
         profile_name="quality",
         image=image,
@@ -722,6 +744,8 @@ def main() -> None:
         num_threads=optimal_threads,
         warm_frames=args.warm_frames,
     )
+
+    thermal_cooldown(args.cooldown_seconds)
     e2e_fast = benchmark_end_to_end_profile(
         profile_name="fast_cpu",
         image=image,

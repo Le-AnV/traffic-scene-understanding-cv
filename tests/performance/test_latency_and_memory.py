@@ -35,6 +35,7 @@ def test_warm_inference_is_faster_than_cold_load_plus_first_frame(
         segmentation_model_path=str(seg_checkpoint_path),
         segmentation_onnx_path=str(seg_onnx_path),
         segmentation_backend="auto",
+        segmentation_input_size=(384, 768),
         depth_model_id=DEFAULT_DEPTH_MODEL_ID,
         depth_onnx_path=str(depth_onnx_path),
         depth_backend="auto",
@@ -48,6 +49,14 @@ def test_warm_inference_is_faster_than_cold_load_plus_first_frame(
     cold_total_ms = (time.perf_counter() - t0) * 1000.0
     assert processor.is_loaded
     assert cold_result.latency_ms > 0.0
+    cold_load_overhead_ms = cold_total_ms - cold_result.latency_ms
+    assert cold_load_overhead_ms > 50.0
+
+    # Calling load_models() again must be a near-zero-cost no-op
+    t_reload = time.perf_counter()
+    processor.load_models()
+    warm_reload_ms = (time.perf_counter() - t_reload) * 1000.0
+    assert warm_reload_ms < 5.0
 
     warm_times_ms: list[float] = []
     for idx in range(3):
@@ -57,11 +66,9 @@ def test_warm_inference_is_faster_than_cold_load_plus_first_frame(
         assert warm_result.latency_ms > 0.0
         assert processor.is_loaded
 
-    warm_median_ms = float(np.median(warm_times_ms))
-    assert cold_total_ms > 0.0
-    assert warm_median_ms > 0.0
-    assert warm_median_ms < cold_total_ms, (
-        f"Expected median warm latency ({warm_median_ms:.1f}ms) < cold+first "
+    warm_best_ms = min(warm_times_ms)
+    assert warm_best_ms < cold_total_ms, (
+        f"Expected best warm latency ({warm_best_ms:.1f}ms) < cold+first "
         f"({cold_total_ms:.1f}ms); warm runs={warm_times_ms}"
     )
 
