@@ -198,10 +198,13 @@ def benchmark_segformer(
     warmup_runs: int,
     timed_runs: int,
 ) -> dict[str, Any]:
-    """Benchmark SegFormer-B2 PyTorch CPU vs ONNX Runtime CPU at 512x1024 and 384x768."""
+    """Benchmark SegFormer-B2 PyTorch CPU vs ONNX Runtime CPU with isolated RAM footprints."""
     configure_cpu_runtime(num_threads)
-    results: dict[str, Any] = {}
+    resolutions = ((512, 1024), (384, 768))
 
+    # Measure PyTorch first and cache logits for parity before freeing PyTorch weights
+    pt_stats_map: dict[str, dict[str, Any]] = {}
+    pt_logits_map: dict[str, np.ndarray] = {}
     pt_predictor = SegmentationPredictor(
         model_path=checkpoint_path,
         onnx_path=onnx_path,
@@ -209,6 +212,20 @@ def benchmark_segformer(
         device="cpu",
         num_threads=num_threads,
     )
+    for resolution in resolutions:
+        key = f"{resolution[0]}x{resolution[1]}"
+        logger.info("Benchmarking SegFormer-B2 PyTorch CPU at %s (%d threads)...", key, num_threads)
+        pt_logits_map[key] = pt_predictor.predict_logits(image, input_size=resolution)
+        pt_stats_map[key] = measure_timings(
+            partial(pt_predictor.predict_mask, image, input_size=resolution),
+            warmup_runs=warmup_runs,
+            timed_runs=timed_runs,
+        )
+    del pt_predictor
+    gc.collect()
+
+    # Measure ONNX Runtime cleanly without holding PyTorch weights in RAM simultaneously
+    results: dict[str, Any] = {}
     ort_predictor = SegmentationPredictor(
         model_path=checkpoint_path,
         onnx_path=onnx_path,
@@ -216,34 +233,28 @@ def benchmark_segformer(
         device="cpu",
         num_threads=num_threads,
     )
-
-    for resolution in ((512, 1024), (384, 768)):
+    for resolution in resolutions:
         key = f"{resolution[0]}x{resolution[1]}"
-        logger.info("Benchmarking SegFormer-B2 at %s (%d threads)...", key, num_threads)
-
-        pt_logits = pt_predictor.predict_logits(image, input_size=resolution)
+        logger.info("Benchmarking SegFormer-B2 ORT CPU at %s (%d threads)...", key, num_threads)
         ort_logits = ort_predictor.predict_logits(image, input_size=resolution)
+        pt_logits = pt_logits_map.pop(key)
         max_abs_diff = float(np.abs(pt_logits - ort_logits).max())
         argmax_agreement = float(
             (np.argmax(pt_logits, axis=1) == np.argmax(ort_logits, axis=1)).mean()
         )
+        del pt_logits, ort_logits
 
-        pt_stats = measure_timings(
-            partial(pt_predictor.predict_mask, image, input_size=resolution),
-            warmup_runs=warmup_runs,
-            timed_runs=timed_runs,
-        )
         ort_stats = measure_timings(
             partial(ort_predictor.predict_mask, image, input_size=resolution),
             warmup_runs=warmup_runs,
             timed_runs=timed_runs,
         )
+        pt_stats = pt_stats_map[key]
         speedup = (
             round(pt_stats["mean_ms"] / ort_stats["mean_ms"], 2)
             if ort_stats["mean_ms"] > 0
             else 0.0
         )
-
         results[key] = {
             "pytorch_cpu": pt_stats,
             "onnxruntime_cpu": ort_stats,
@@ -254,7 +265,7 @@ def benchmark_segformer(
             },
         }
 
-    del pt_predictor, ort_predictor
+    del ort_predictor
     gc.collect()
     return results
 
@@ -267,10 +278,12 @@ def benchmark_depth(
     warmup_runs: int,
     timed_runs: int,
 ) -> dict[str, Any]:
-    """Benchmark Depth Anything V2 Metric Outdoor Small (PyTorch vs ONNX) at 518 and 392."""
+    """Benchmark Depth Anything V2 Metric Outdoor Small (PyTorch vs ONNX) with isolated RAM."""
     configure_cpu_runtime(num_threads)
-    results: dict[str, Any] = {}
+    sizes = (518, 392)
 
+    pt_stats_map: dict[str, dict[str, Any]] = {}
+    pt_meters_map: dict[str, np.ndarray] = {}
     pt_predictor = DepthPredictor(
         model_id=model_id,
         onnx_path=onnx_path,
@@ -279,36 +292,13 @@ def benchmark_depth(
         keep_aspect_ratio=False,
         num_threads=num_threads,
     )
-    ort_predictor = DepthPredictor(
-        model_id=model_id,
-        onnx_path=onnx_path,
-        backend="onnx",
-        device="cpu",
-        keep_aspect_ratio=False,
-        num_threads=num_threads,
-    )
-
-    for input_size in (518, 392):
+    for input_size in sizes:
         key = f"{input_size}x{input_size}"
-        logger.info(
-            "Benchmarking Depth Anything V2 Metric Outdoor Small at %s (%d threads)...",
-            key,
-            num_threads,
-        )
-
-        pt_meters = pt_predictor.predict_meters(image, input_size=input_size, keep_aspect_ratio=False)
-        ort_meters = ort_predictor.predict_meters(
+        logger.info("Benchmarking Depth V2 PyTorch CPU at %s (%d threads)...", key, num_threads)
+        pt_meters_map[key] = pt_predictor.predict_meters(
             image, input_size=input_size, keep_aspect_ratio=False
         )
-
-        abs_err = np.abs(pt_meters - ort_meters)
-        mae_m = float(abs_err.mean())
-        rmse_m = float(np.sqrt(np.mean((pt_meters - ort_meters) ** 2)))
-        abs_rel = float(np.mean(abs_err / np.maximum(pt_meters, 1e-6)))
-        max_abs_err_m = float(abs_err.max())
-        pearson_r = float(np.corrcoef(pt_meters.ravel(), ort_meters.ravel())[0, 1])
-
-        pt_stats = measure_timings(
+        pt_stats_map[key] = measure_timings(
             partial(
                 pt_predictor.predict_meters,
                 image,
@@ -318,6 +308,34 @@ def benchmark_depth(
             warmup_runs=warmup_runs,
             timed_runs=timed_runs,
         )
+    del pt_predictor
+    gc.collect()
+
+    results: dict[str, Any] = {}
+    ort_predictor = DepthPredictor(
+        model_id=model_id,
+        onnx_path=onnx_path,
+        backend="onnx",
+        device="cpu",
+        keep_aspect_ratio=False,
+        num_threads=num_threads,
+    )
+    for input_size in sizes:
+        key = f"{input_size}x{input_size}"
+        logger.info("Benchmarking Depth V2 ORT CPU at %s (%d threads)...", key, num_threads)
+        ort_meters = ort_predictor.predict_meters(
+            image, input_size=input_size, keep_aspect_ratio=False
+        )
+        pt_meters = pt_meters_map.pop(key)
+
+        abs_err = np.abs(pt_meters - ort_meters)
+        mae_m = float(abs_err.mean())
+        rmse_m = float(np.sqrt(np.mean((pt_meters - ort_meters) ** 2)))
+        abs_rel = float(np.mean(abs_err / np.maximum(pt_meters, 1e-6)))
+        max_abs_err_m = float(abs_err.max())
+        pearson_r = float(np.corrcoef(pt_meters.ravel(), ort_meters.ravel())[0, 1])
+        del pt_meters, ort_meters
+
         ort_stats = measure_timings(
             partial(
                 ort_predictor.predict_meters,
@@ -328,6 +346,7 @@ def benchmark_depth(
             warmup_runs=warmup_runs,
             timed_runs=timed_runs,
         )
+        pt_stats = pt_stats_map[key]
         pytorch_speedup = (
             round(ort_stats["mean_ms"] / pt_stats["mean_ms"], 2)
             if pt_stats["mean_ms"] > 0
@@ -347,7 +366,7 @@ def benchmark_depth(
             },
         }
 
-    del pt_predictor, ort_predictor
+    del ort_predictor
     gc.collect()
     return results
 
@@ -490,7 +509,7 @@ def benchmark_end_to_end_profile(
 
     gc.collect()
     steady_state_rss = get_process_rss_mb()
-    rss_delta_warm = steady_state_rss - rss_after_warmup
+    rss_delta_warm = rss_trace_mb[-1] - rss_trace_mb[0] if len(rss_trace_mb) >= 2 else 0.0
 
     arr = np.asarray(frame_times_ms, dtype=np.float64)
     mean_ms = float(arr.mean())
