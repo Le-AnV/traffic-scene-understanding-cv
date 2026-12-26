@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
+from traffic_scene.api.schemas import HealthResponse, PredictResponse
 from traffic_scene.api.services.inference_service import inference_service
 from traffic_scene.api.utils.file_utils import save_uploaded_media
 
@@ -15,14 +16,14 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-@router.get("/health")
-async def health() -> dict[str, str]:
+@router.get("/health", response_model=HealthResponse)
+async def health() -> HealthResponse:
     """Return service liveness status."""
-    return {"status": "ok"}
+    return HealthResponse(status="ok")
 
 
-@router.post("/predict")
-async def predict(file: Annotated[UploadFile, File(...)]) -> dict[str, object]:
+@router.post("/predict", response_model=PredictResponse)
+async def predict(file: Annotated[UploadFile, File(...)]) -> dict[str, Any]:
     """Accept an uploaded image and run the scene understanding pipeline."""
     if not file.filename:
         raise HTTPException(status_code=400, detail="No file selected")
@@ -45,8 +46,8 @@ async def predict(file: Annotated[UploadFile, File(...)]) -> dict[str, object]:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@router.get("/result/{media_id}")
-async def get_result(media_id: str) -> dict[str, object]:
+@router.get("/result/{media_id}", response_model=PredictResponse)
+async def get_result(media_id: str) -> dict[str, Any]:
     """Retrieve previously computed inference outputs by media identifier."""
     result = inference_service.get_result(media_id)
     if result is None:

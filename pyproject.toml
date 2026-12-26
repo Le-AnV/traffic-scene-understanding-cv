@@ -53,7 +53,7 @@ torch = { index = "pytorch-cpu" }
 torchvision = { index = "pytorch-cpu" }
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit"]
+testpaths = ["tests/unit", "tests/integration"]
 python_files = ["test_*.py"]
 addopts = "-ra --strict-markers"
 

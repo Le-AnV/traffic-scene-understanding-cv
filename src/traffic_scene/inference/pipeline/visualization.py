@@ -12,18 +12,18 @@ def build_fusion_overlay(
     original_image: np.ndarray,
     segmentation_mask: np.ndarray,
     object_distances: list[SceneObjectDistance],
-    alpha: float = 0.5,
+    alpha: float = 0.4,
 ) -> np.ndarray:
-    """Create a fused visualization with segmentation overlay and object distance tags.
+    """Blend original image with a raw RGB color segmentation mask in one pass and draw labels.
 
     Args:
-        original_image: Original RGB image.
-        segmentation_mask: Color segmentation mask or blended overlay image.
-        object_distances: List of objects with centroid coordinates and labels.
-        alpha: Blend weight for the segmentation image in [0, 1].
+        original_image: Original RGB image with shape ``(H, W, 3)``.
+        segmentation_mask: Unblended RGB color segmentation mask with shape ``(H, W, 3)``.
+        object_distances: List of detected objects with centroid coordinates and labels.
+        alpha: Single-pass blend weight for ``segmentation_mask`` in ``[0, 1]``.
 
     Returns:
-        Annotated RGB image.
+        Annotated RGB image with single-pass mask blending and distance tags.
     """
     overlay = cv2.addWeighted(
         src1=original_image,

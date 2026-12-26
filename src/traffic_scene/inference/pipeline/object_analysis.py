@@ -17,17 +17,29 @@ def analyze_class_depth_statistics(
     segmentation_mask: np.ndarray,
     depth_normalized: np.ndarray,
     ego_vehicle_bottom_ratio: float = 0.85,
+    important_classes: set[str] | None = None,
+    min_component_area: int = MIN_COMPONENT_AREA,
 ) -> list[SceneObjectDistance]:
     """Compute relative depth statistics for salient segmented traffic objects.
+
+    Analyzes connected components for salient road-user classes (person, rider, car,
+    truck, bus, motorcycle, bicycle), filters small noise components and lower-frame
+    ego-vehicle hood artifacts, and sorts detections from closest to farthest.
 
     Args:
         segmentation_mask: Class-ID mask matching the depth map resolution.
         depth_normalized: Normalized depth map in [0, 1] (0=near, 1=far).
         ego_vehicle_bottom_ratio: Vertical ratio below which detections are excluded.
+        important_classes: Optional override for the set of tracked class names.
+        min_component_area: Minimum connected-component pixel count to retain.
 
     Returns:
         List of ``SceneObjectDistance`` entries sorted from closest to farthest.
     """
+    if segmentation_mask.size == 0 or depth_normalized.size == 0:
+        return []
+
+    target_classes = IMPORTANT_CLASSES if important_classes is None else important_classes
     img_h, _ = segmentation_mask.shape[:2]
     ego_y_threshold = img_h * ego_vehicle_bottom_ratio
     near_threshold = float(np.percentile(depth_normalized, 25))
@@ -36,7 +48,7 @@ def analyze_class_depth_statistics(
     class_object_counts: dict[str, int] = {}
 
     for class_id, class_name in enumerate(CITYSCAPES_CLASS_NAMES):
-        if class_name not in IMPORTANT_CLASSES or class_id == 255:
+        if class_name not in target_classes or class_id == 255:
             continue
 
         class_mask = (segmentation_mask == class_id).astype(np.uint8)
@@ -50,7 +62,7 @@ def analyze_class_depth_statistics(
 
         for component_id in range(1, num_labels):
             pixel_count = int(stats[component_id, cv2.CC_STAT_AREA])
-            if pixel_count < MIN_COMPONENT_AREA:
+            if pixel_count < min_component_area:
                 continue
 
             centroid_x = float(centroids[component_id][0])

@@ -5,7 +5,10 @@ from __future__ import annotations
 import logging
 import shutil
 import subprocess
+import threading
+import time
 from pathlib import Path
+from typing import Any
 
 import cv2
 import torch
@@ -18,6 +21,10 @@ from traffic_scene.inference.pipeline.config import (
     SEGMENTATION_MODEL_PATH,
 )
 from traffic_scene.inference.pipeline.frame_processor import process_single_frame
+from traffic_scene.inference.pipeline.schemas import (
+    MediaPipelineResult,
+    SceneObjectDistance,
+)
 from traffic_scene.inference.segmentation.predictor import (
     BackendName,
     SegmentationPredictor,
@@ -28,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 
 class MediaProcessor:
-    """Processes image and video files through the scene understanding pipeline."""
+    """Thread-safe processor that loads models once and runs image/video inference."""
 
     def __init__(
         self,
@@ -49,13 +56,23 @@ class MediaProcessor:
         self.num_threads = num_threads
         self.depth_model_path = depth_model_path
 
-        self.seg_model: SegmentationPredictor | None = None
-        self.depth_model = None
-        self.depth_transform = None
+        self.seg_model: Any = None
+        self.depth_model: Any = None
+        self.depth_transform: Any = None
+        self._load_lock = threading.Lock()
 
-    def _load_models(self) -> None:
-        """Lazily load segmentation and depth models into memory."""
-        if self.seg_model is None or self.depth_model is None:
+    @property
+    def is_loaded(self) -> bool:
+        """Return True once both segmentation and depth models have been loaded."""
+        return self.seg_model is not None and self.depth_model is not None
+
+    def load_models(self) -> None:
+        """Thread-safely load segmentation and depth models once into memory."""
+        if self.is_loaded:
+            return
+        with self._load_lock:
+            if self.is_loaded:
+                return
             logger.info("Loading segmentation and depth models into memory...")
             self.seg_model = SegmentationPredictor(
                 model_path=self.segmentation_model_path,
@@ -70,48 +87,76 @@ class MediaProcessor:
             )
             logger.info("Models loaded successfully.")
 
-    def process_image(self, input_path: str, output_dir: str = "outputs") -> None:
-        """Process a single image and save segmentation, depth, and fusion PNGs."""
-        self._load_models()
+    def _load_models(self) -> None:
+        """Backward-compatible alias for ``load_models``."""
+        self.load_models()
+
+    def process_image(
+        self,
+        input_path: str,
+        output_dir: str = "outputs",
+    ) -> MediaPipelineResult:
+        """Process a single image, write output PNGs, and return structured results."""
+        image = load_rgb_image(input_path)
+        self.load_models()
 
         logger.info("Processing image: %s", input_path)
-        image = load_rgb_image(input_path)
+        start_time = time.perf_counter()
 
-        color_mask, depth_heatmap, fusion_overlay, _ = process_single_frame(
-            image=image,
-            seg_model=self.seg_model,
-            depth_model=self.depth_model,
-            depth_transform=self.depth_transform,
-            device=self.device,
+        color_mask, depth_heatmap, fusion_overlay, object_distances = (
+            process_single_frame(
+                image=image,
+                seg_model=self.seg_model,
+                depth_model=self.depth_model,
+                depth_transform=self.depth_transform,
+                device=self.device,
+            )
         )
 
         output_dir_path = Path(output_dir)
         output_dir_path.mkdir(parents=True, exist_ok=True)
         image_stem = Path(input_path).stem
 
-        cv2.imwrite(
-            str(output_dir_path / f"{image_stem}_segmentation.png"),
-            cv2.cvtColor(color_mask, cv2.COLOR_RGB2BGR),
-        )
-        cv2.imwrite(
-            str(output_dir_path / f"{image_stem}_depth.png"),
-            cv2.cvtColor(depth_heatmap, cv2.COLOR_RGB2BGR),
-        )
-        cv2.imwrite(
-            str(output_dir_path / f"{image_stem}_fusion.png"),
-            cv2.cvtColor(fusion_overlay, cv2.COLOR_RGB2BGR),
-        )
-        logger.info("Saved image inference outputs to %s", output_dir_path)
+        segmentation_path = output_dir_path / f"{image_stem}_segmentation.png"
+        depth_path = output_dir_path / f"{image_stem}_depth.png"
+        fusion_path = output_dir_path / f"{image_stem}_fusion.png"
 
-    def process_video(self, input_path: str, output_dir: str = "outputs") -> None:
-        """Process a video frame-by-frame and write a fused MP4 video."""
-        self._load_models()
+        cv2.imwrite(str(segmentation_path), cv2.cvtColor(color_mask, cv2.COLOR_RGB2BGR))
+        cv2.imwrite(str(depth_path), cv2.cvtColor(depth_heatmap, cv2.COLOR_RGB2BGR))
+        cv2.imwrite(str(fusion_path), cv2.cvtColor(fusion_overlay, cv2.COLOR_RGB2BGR))
+
+        latency_ms = (time.perf_counter() - start_time) * 1000.0
+        logger.info(
+            "Saved image inference outputs to %s (%.1f ms, %d objects)",
+            output_dir_path,
+            latency_ms,
+            len(object_distances),
+        )
+
+        return MediaPipelineResult(
+            media_type="image",
+            output_paths={
+                "segmentation": str(segmentation_path),
+                "depth": str(depth_path),
+                "fusion": str(fusion_path),
+            },
+            object_distances=object_distances,
+            latency_ms=latency_ms,
+        )
+
+    def process_video(
+        self,
+        input_path: str,
+        output_dir: str = "outputs",
+    ) -> MediaPipelineResult:
+        """Process a video frame-by-frame, write a fused MP4, and return results."""
+        self.load_models()
 
         logger.info("Processing video: %s", input_path)
+        start_time = time.perf_counter()
         cap = cv2.VideoCapture(input_path)
         if not cap.isOpened():
-            logger.error("Unable to open video file: %s", input_path)
-            return
+            raise FileNotFoundError(f"Unable to open video file: {input_path}")
 
         width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
@@ -126,13 +171,14 @@ class MediaProcessor:
         video_writer = cv2.VideoWriter(str(output_video_path), fourcc, fps, (width, height))
 
         frame_count = 0
+        last_object_distances: list[SceneObjectDistance] = []
         while cap.isOpened():
             ret, frame = cap.read()
             if not ret:
                 break
 
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            _, _, fusion_overlay, _ = process_single_frame(
+            _, _, fusion_overlay, last_object_distances = process_single_frame(
                 image=frame_rgb,
                 seg_model=self.seg_model,
                 depth_model=self.depth_model,
@@ -153,7 +199,15 @@ class MediaProcessor:
         except Exception:
             logger.debug("Skipping ffmpeg faststart remux for %s", output_video_path)
 
-        logger.info("Saved video inference output to %s", output_video_path)
+        latency_ms = (time.perf_counter() - start_time) * 1000.0
+        logger.info("Saved video inference output to %s (%.1f ms)", output_video_path, latency_ms)
+
+        return MediaPipelineResult(
+            media_type="video",
+            output_paths={"fusion": str(output_video_path)},
+            object_distances=last_object_distances,
+            latency_ms=latency_ms,
+        )
 
     def _faststart_mp4(self, path: Path) -> None:
         """Remux an MP4 file to relocate the moov atom to the front for web streaming."""

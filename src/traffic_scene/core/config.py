@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     port: int = Field(default=8000, ge=1, le=65535, validation_alias=AliasChoices("PORT"))
     debug: bool = Field(default=False, validation_alias=AliasChoices("DEBUG"))
     local_only: bool = Field(default=True, validation_alias=AliasChoices("LOCAL_ONLY"))
+    warmup_on_startup: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("WARMUP_ON_STARTUP"),
+    )
 
     # Storage paths
     upload_root: str = Field(default="storage", validation_alias=AliasChoices("UPLOAD_ROOT"))
