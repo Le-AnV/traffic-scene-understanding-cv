@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Project root: src/traffic_scene/core/config.py -> parents[3]
@@ -67,10 +67,38 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("SEG_INPUT_WIDTH"),
     )
 
-    # Depth model settings
-    depth_model_path: str = Field(
-        default="checkpoints/dpt_hybrid_384.pt",
-        validation_alias=AliasChoices("DEPTH_MODEL_PATH"),
+    # Depth Anything V2 Metric Outdoor Small settings
+    depth_model_id: str = Field(
+        default="depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf",
+        validation_alias=AliasChoices("DEPTH_MODEL_ID"),
+    )
+    depth_onnx_path: str = Field(
+        default="checkpoints/depth_anything_v2_metric_outdoor_small.onnx",
+        validation_alias=AliasChoices("DEPTH_ONNX_PATH"),
+    )
+    depth_backend: Literal["auto", "onnx", "pytorch"] = Field(
+        default="auto",
+        validation_alias=AliasChoices("DEPTH_BACKEND"),
+    )
+    depth_input_size: int = Field(
+        default=518,
+        ge=140,
+        validation_alias=AliasChoices("DEPTH_INPUT_SIZE"),
+    )
+    depth_near_max_meters: float = Field(
+        default=10.0,
+        gt=0.0,
+        validation_alias=AliasChoices("DEPTH_NEAR_MAX_METERS"),
+    )
+    depth_medium_max_meters: float = Field(
+        default=25.0,
+        gt=0.0,
+        validation_alias=AliasChoices("DEPTH_MEDIUM_MAX_METERS"),
+    )
+    depth_max_meters: float = Field(
+        default=80.0,
+        gt=0.0,
+        validation_alias=AliasChoices("DEPTH_MAX_METERS"),
     )
 
     # Compute runtime settings
@@ -99,6 +127,15 @@ class Settings(BaseSettings):
     input_dir: str | None = Field(default=None, validation_alias=AliasChoices("INPUT_DIR"))
     output_dir: str = Field(default="outputs", validation_alias=AliasChoices("OUTPUT_DIR"))
     model_dir: str = Field(default="checkpoints", validation_alias=AliasChoices("MODEL_DIR"))
+
+    @field_validator("depth_input_size")
+    @classmethod
+    def _validate_depth_input_size(cls, value: int) -> int:
+        if value % 14 != 0:
+            raise ValueError(
+                f"DEPTH_INPUT_SIZE must be divisible by 14 for DINOv2 ViT-S/14, got {value}."
+            )
+        return value
 
     @property
     def seg_input_size(self) -> tuple[int, int]:
@@ -138,9 +175,9 @@ class Settings(BaseSettings):
         return resolve_project_path(self.seg_onnx_path)
 
     @property
-    def resolved_depth_model_path(self) -> Path:
-        """Return absolute path to the depth model checkpoint."""
-        return resolve_project_path(self.depth_model_path)
+    def resolved_depth_onnx_path(self) -> Path:
+        """Return absolute path to the ONNX depth estimation model."""
+        return resolve_project_path(self.depth_onnx_path)
 
     def ensure_directories(self) -> None:
         """Create required runtime directories if they do not exist."""
